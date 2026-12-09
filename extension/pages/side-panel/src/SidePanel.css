@@ -1,0 +1,415 @@
+.r-panel .r-shell__header {
+  gap: 8px;
+}
+
+/* Narrow side panels: the chip gives way before the brand does. */
+.r-panel .r-link-chip {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.r-panel .r-shell__content {
+  padding: 10px 14px 18px;
+}
+
+.r-panel .mono-tabs__list {
+  margin: 0 -4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.r-panel .mono-tabs__panel {
+  padding-top: 14px;
+}
+
+.r-panel__intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.r-panel__note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.r-panel__empty .r-empty {
+  padding-top: 28px;
+}
+
+.r-panel__empty .r-empty__hint {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.r-panel__empty .r-empty__hint p {
+  margin: 0;
+}
+
+/* History */
+.r-panel__history {
+  display: grid;
+  gap: 12px;
+}
+
+.r-panel__search {
+  position: relative;
+}
+
+.r-panel .r-panel__search input {
+  width: 100%;
+  padding-left: 34px;
+}
+
+.r-panel__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.r-panel__filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.r-panel__filters select {
+  width: 100%;
+  font-size: 13px;
+}
+
+.r-panel__filters .mono-switch {
+  gap: 8px;
+}
+
+.r-panel__filters .mono-switch__label {
+  font-size: 13.5px;
+}
+
+.r-panel__list {
+  display: grid;
+  align-content: start;
+}
+
+.r-panel .mono-transcript {
+  padding: 12px 14px;
+}
+
+.r-panel .mono-transcript + .mono-transcript::before {
+  right: 14px;
+  left: 14px;
+}
+
+.r-panel .mono-transcript__text {
+  font-size: 14px;
+}
+
+@media (max-width: 360px) {
+  .r-panel__filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .r-panel__filters .mono-switch {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Ask and Meeting */
+.r-mac {
+  display: grid;
+  gap: 14px;
+}
+
+.r-mac__field textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.r-mac__ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.r-mac__ask-row .mono-switch__label {
+  font-size: 14px;
+}
+
+.r-mac__result {
+  display: grid;
+  gap: 10px;
+}
+
+.r-mac__thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.r-flow--inline {
+  height: 22px;
+  padding: 0 9px;
+}
+
+.r-mac__answer {
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.r-mac__answer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.r-mac__answer-head .r-chip {
+  margin-left: auto;
+}
+
+.r-mac__answer p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.r-mac__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.r-mac__error svg {
+  margin-top: 2px;
+}
+
+.r-mac__muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.r-mac__meeting .r-row {
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+}
+
+.r-mac__meeting-icon {
+  color: var(--muted);
+}
+
+.r-mac__meeting-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.r-mac__meeting-title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.r-mac__time {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.r-mac__meeting .r-row__detail {
+  font-size: 13.5px;
+}
+
+.r-mac__section {
+  display: grid;
+  gap: 8px;
+}
+
+.r-mac__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.r-mac__people li {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--button);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.r-mac__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.r-mac__person {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.r-mac__person h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.r-mac__person ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.r-mac__person strong {
+  font-weight: 500;
+}
+
+.r-mac__person p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Activity */
+.r-activity {
+  display: grid;
+  gap: 12px;
+}
+
+.r-activity__days {
+  display: grid;
+  gap: 16px;
+}
+
+.r-activity__day {
+  display: grid;
+  gap: 8px;
+}
+
+.r-activity__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  list-style: none;
+}
+
+.r-activity__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.r-activity__row + .r-activity__row::before {
+  position: absolute;
+  top: 0;
+  right: 14px;
+  left: 14px;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.r-activity__icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.r-activity__row[data-ok='false'] .r-activity__icon {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+
+.r-activity__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.r-activity__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.r-activity__row[data-ok='false'] .r-activity__title {
+  color: var(--warn);
+}
+
+.r-activity__detail {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.r-activity__meta {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  padding-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The panel is narrow: a tighter time column than the Mac app's. */
+.r-panel .mono-history-row {
+  grid-template-columns: 58px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 14px;
+}
+
+.r-panel .mono-history-row__text {
+  font-size: 14px;
+}

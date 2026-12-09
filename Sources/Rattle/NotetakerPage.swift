@@ -215,6 +215,16 @@ struct NotetakerPage: View {
                 iconButton("doc.on.doc") { copy(tab == 0 ? (m.summary.isEmpty ? NotetakerController.transcriptText(m.lines) : m.summary) : NotetakerController.transcriptText(m.lines)) }
                 iconButton("trash") { nt.delete(m.id) }
             }
+            if !m.participants.isEmpty || m.sourceURL != nil {
+                HStack(spacing: 8) {
+                    if !m.participants.isEmpty {
+                        Label { Text(m.participants.joined(separator: ", ")).lineLimit(2) } icon: { Icon("person.2", 14) }
+                            .font(Theme.sans(12.5)).foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    if let web = m.webSource { WebSourceChip(source: web) }
+                }
+            }
             if m.audioURL != nil { playerBar(m) }
             ScrollView {
                 if tab == 0 { notes(m) }
@@ -284,7 +294,10 @@ struct NotetakerPage: View {
                     Button { nt.selectedID = m.id } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(m.title).font(Theme.sans(13.5, .medium)).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(m.date.formatted(date: .abbreviated, time: .shortened)).font(Theme.sans(11.5)).foregroundStyle(Theme.muted)
+                            HStack(spacing: 6) {
+                                Text(m.date.formatted(date: .abbreviated, time: .shortened))
+                                if let web = m.webSource { Text("· \(web.site)").lineLimit(1) }
+                            }.font(Theme.sans(11.5)).foregroundStyle(Theme.muted)
                         }
                         .foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(10)
                         .background(RoundedRectangle(cornerRadius: Theme.Radius.md).fill(nt.selectedID == m.id && nt.state == .idle ? Theme.selected : .clear))

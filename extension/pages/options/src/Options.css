@@ -1,0 +1,509 @@
+/*
+ * Laid out like Rattle for Mac's Settings sheet: a 210px sidebar on the window
+ * colour with the nav items, and the content on the page colour beside it, each
+ * pane headed by the serif title.
+ */
+.r-options {
+  min-height: 100vh;
+  padding: 12px;
+}
+
+.r-options--loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.r-options__tabs.mono-tabs--vertical {
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  min-height: calc(100vh - 24px);
+  align-items: stretch;
+}
+
+.r-options__tabs .mono-tabs__side {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 24px);
+  padding: 10px 10px 14px;
+}
+
+.r-options__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 18px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.r-options__version {
+  margin: auto 0 0;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.r-options__tabs .mono-tabs__panel {
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--page);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.r-options__pane {
+  display: grid;
+  gap: 22px;
+  max-width: 820px;
+  padding: 36px 44px 64px;
+}
+
+.r-options__pane-head .r-page-subtitle {
+  margin-top: 8px;
+}
+
+.r-options__card {
+  overflow: visible;
+}
+
+.r-options__card-note {
+  margin: 0;
+  padding: 0 20px 16px;
+  color: var(--warn);
+  font-size: 13.5px;
+}
+
+.r-options__row-glyph {
+  display: grid;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--page);
+}
+
+.r-options__link-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.r-options__control-row {
+  padding-top: 0;
+}
+
+.r-options__control-row::before {
+  display: none;
+}
+
+.r-options__control-row .mono-segmented-control {
+  width: 100%;
+  max-width: 420px;
+}
+
+.r-options__stack-row {
+  display: grid;
+  gap: 10px;
+}
+
+.r-options__stack-row textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.r-options__select {
+  min-width: 200px;
+}
+
+.r-options__key {
+  display: grid;
+  gap: 8px;
+  padding-top: 0;
+}
+
+.r-options__key::before {
+  display: none;
+}
+
+.rattle-key-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+
+.rattle-options__status {
+  min-height: 1em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.r-switch-only .mono-switch__copy {
+  display: none;
+}
+
+/* Groups inside a pane (Rattle for Mac: How it works, Features). */
+.r-options__group {
+  display: grid;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.r-options__group-head {
+  display: grid;
+  gap: 4px;
+}
+
+.r-options__group-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* How it works: what each side does, joined by the live link. */
+.r-how {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.r-how__side {
+  gap: 10px;
+  padding: 20px 22px;
+}
+
+.r-how__side:last-of-type {
+  padding-left: 34px;
+}
+
+.r-how__side:first-of-type {
+  padding-right: 34px;
+}
+
+.r-how__glyph {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--page);
+}
+
+.r-how__glyph--app {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.r-how__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.r-how__points {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.r-how__points li {
+  display: flex;
+  gap: 8px;
+}
+
+.r-how__points li::before {
+  flex-shrink: 0;
+  width: 4px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+/* The link badge sits on the seam between the two cards. */
+.r-how__link {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.06);
+  transform: translate(-50%, -50%);
+}
+
+.r-how__link .r-dot {
+  width: 7px;
+  height: 7px;
+}
+
+/* Features: grouped rows, status on the right. */
+.r-features__group {
+  display: grid;
+  gap: 8px;
+}
+
+.r-features {
+  gap: 0;
+  padding: 4px 18px;
+}
+
+.r-feature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+
+.r-feature + .r-feature {
+  border-top: 1px solid var(--line);
+}
+
+.r-feature__glyph {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--page);
+}
+
+.r-feature__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.r-feature__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.r-feature__description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.r-feature__try {
+  margin: 0;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.r-feature__status {
+  white-space: nowrap;
+}
+
+.r-feature__status .r-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.r-feature[data-state='off'] .r-feature__glyph,
+.r-feature[data-state='needs-mac'] .r-feature__glyph {
+  color: var(--muted);
+}
+
+.r-features__notice-glyph {
+  color: var(--warn);
+}
+
+@media (max-width: 760px) {
+  .r-how {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .r-how__side:first-of-type,
+  .r-how__side:last-of-type {
+    padding: 20px 22px;
+  }
+
+  .r-how__link {
+    display: none;
+  }
+}
+
+/* Shortcuts */
+.rattle-shortcuts {
+  display: grid;
+  gap: 14px;
+}
+
+.rattle-shortcut {
+  align-items: center;
+}
+
+.rattle-shortcut__label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rattle-shortcut__slots {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
+.rattle-shortcut__slot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rattle-shortcut__slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 230px;
+  min-height: 36px;
+  padding: 3px 4px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.rattle-shortcut__slot--fixed {
+  justify-content: space-between;
+}
+
+.rattle-shortcut__slot--recording {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.rattle-shortcut__edit {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+
+.rattle-shortcut__icon,
+.rattle-shortcut__add {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  transition: background var(--motion-quick);
+}
+
+.rattle-shortcut__add {
+  width: 36px;
+  height: 36px;
+  background: var(--button);
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.rattle-shortcut__icon:hover,
+.rattle-shortcut__add:hover {
+  background: var(--selected);
+  color: var(--ink);
+}
+
+.rattle-shortcut__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rattle-shortcut__hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* History */
+.rattle-options__history {
+  display: grid;
+  gap: 14px;
+}
+
+.rattle-history__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.rattle-history__search {
+  width: 100%;
+}
+
+.rattle-history__controls .mono-switch__label {
+  font-size: 14px;
+}
+
+.rattle-history__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.r-options .mono-inline-link {
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .r-options__tabs.mono-tabs--vertical {
+    grid-template-columns: 1fr;
+  }
+  .r-options__tabs .mono-tabs__side {
+    position: static;
+    height: auto;
+  }
+  .r-options__tabs .mono-tabs__list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .r-options__tabs .mono-tabs__tab {
+    width: auto;
+  }
+  .r-options__version {
+    display: none;
+  }
+  .r-options__pane {
+    padding: 24px 18px 48px;
+  }
+  .rattle-shortcut {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rattle-shortcut__slots {
+    justify-items: start;
+  }
+}

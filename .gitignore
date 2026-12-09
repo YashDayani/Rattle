@@ -4,3 +4,13 @@ build/
 .DS_Store
 .superpowers/
 __pycache__/
+
+# Chrome extension (extension/ has its own .gitignore; these are a second line of defence)
+extension/**/.env
+extension/**/.env.*
+!extension/.example.env
+extension/**/node_modules/
+extension/**/dist/
+extension/**/dist-zip/
+*.pem
+*.crx

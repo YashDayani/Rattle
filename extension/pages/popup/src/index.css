@@ -1,0 +1,5 @@
+@import '@extension/ui/global.css';
+
+body {
+  width: 360px;
+}

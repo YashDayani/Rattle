@@ -1,0 +1,33 @@
+{
+  "name": "@extension/history",
+  "version": "0.6.0",
+  "description": "IndexedDB transcript history for the voice dictation extension",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "files": [
+    "dist/**"
+  ],
+  "types": "index.mts",
+  "main": "dist/index.mjs",
+  "scripts": {
+    "clean:bundle": "rimraf dist",
+    "clean:node_modules": "pnpx rimraf node_modules",
+    "clean:turbo": "rimraf .turbo",
+    "clean": "pnpm clean:bundle && pnpm clean:node_modules && pnpm clean:turbo",
+    "ready": "tsc -b",
+    "lint": "eslint .",
+    "lint:fix": "pnpm lint --fix",
+    "format": "prettier . --write --ignore-path ../../.prettierignore",
+    "test": "vitest run",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@extension/shared": "workspace:*",
+    "idb": "^8.0.3"
+  },
+  "devDependencies": {
+    "@extension/tsconfig": "workspace:*",
+    "fake-indexeddb": "^6.0.0"
+  }
+}

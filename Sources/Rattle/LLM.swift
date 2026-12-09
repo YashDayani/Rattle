@@ -113,18 +113,20 @@ enum Transforms {
 
     private static let base = "You are a text transformation engine inside a dictation app. Output ONLY the resulting text: no preface, no explanation, no surrounding quotes, no markdown fences. Reply in the same language as the input unless told otherwise."
 
-    static func run(_ t: Transform, on text: String, settings: Settings, timeout: TimeInterval = 60) async throws -> String {
-        let out = try await LLM.chat(system: base + "\n\nInstruction: " + t.prompt, user: text, settings: settings, maxTokens: max(256, text.count), timeout: timeout)
+    static func run(_ t: Transform, on text: String, settings: Settings, context: String? = nil, timeout: TimeInterval = 60) async throws -> String {
+        let where_ = context.map { "\n\n" + $0 } ?? ""
+        let out = try await LLM.chat(system: base + "\n\nInstruction: " + t.prompt + where_, user: text, settings: settings, maxTokens: max(256, text.count), timeout: timeout)
         return out.isEmpty ? text : out
     }
 
     /// Command Mode: a spoken instruction applied to the selected text, or a draft written from scratch when nothing is selected.
-    static func command(instruction: String, selection: String?, settings: Settings) async throws -> String {
+    static func command(instruction: String, selection: String?, settings: Settings, context: String? = nil) async throws -> String {
+        let where_ = context.map { "\n\n" + $0 } ?? ""
         if let selection, !selection.isEmpty {
-            let sys = base + "\n\nThe user selected some text and spoke an instruction describing how to change it. Apply the instruction to the selected text and return the full rewritten text."
+            let sys = base + "\n\nThe user selected some text and spoke an instruction describing how to change it. Apply the instruction to the selected text and return the full rewritten text." + where_
             return try await LLM.chat(system: sys, user: "Instruction: \(instruction)\n\nSelected text:\n\(selection)", settings: settings, maxTokens: max(256, selection.count * 2))
         }
-        let sys = base + "\n\nThe user spoke a request for text to be written (a reply, a message, a short passage). Write exactly that text, ready to paste."
+        let sys = base + "\n\nThe user spoke a request for text to be written (a reply, a message, a short passage). Write exactly that text, ready to paste." + where_
         return try await LLM.chat(system: sys, user: instruction, settings: settings, maxTokens: 700)
     }
 }

@@ -28,7 +28,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") == nil { NSApp.applicationIconImage = Self.icon() }
         buildMenus()
         buildStatusItem()
-        flowBar.setVisible(store.settings.showFlowBar)
+        flowBar.start()
+        // Let the Rattle Chrome extension reach this app.
+        BridgeInstaller.install()
+        BridgeServer.shared.start()
+        BridgeRouter.shared.startEvents()
+        MeetingDetector.shared.start()
+        if !store.unreadableFiles.isEmpty { reportUnreadableFiles(store.unreadableFiles) }
         DictationController.shared.boot()
         if store.settings.speechEngine == .local, let m = WhisperModel.all.first(where: { $0.id == store.settings.model }) { WhisperServer.shared.ensure(model: m) }
         if store.settings.onboardingDone {
@@ -45,6 +51,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if OnboardingWindowController.shared.isOpen { OnboardingWindowController.shared.show() } else { showHub() }
         return true
     }
+    /// Tells the user which data files couldn't be read and where the untouched copies are.
+    private func reportUnreadableFiles(_ copies: [URL]) {
+        let alert = NSAlert()
+        alert.messageText = "Some of Rattle's data couldn't be read"
+        alert.informativeText = "Rattle started these fresh and kept the originals so nothing is lost:\n\n" + copies.map(\.lastPathComponent).joined(separator: "\n")
+        alert.addButton(withTitle: "Show Files")
+        alert.addButton(withTitle: "OK")
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.activateFileViewerSelecting(copies) }
+    }
+
     func applicationWillTerminate(_ notification: Notification) { WhisperServer.shared.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -215,6 +231,12 @@ extension NSBezierPath {
 }
 
 
+// Chrome launches `Rattle chrome-extension://<id>/` as the Rattle extension's native messaging host.
+// Only our own extensions: any other caller gets nothing (Chrome itself only starts the host for allowed_origins).
+if let origin = CommandLine.arguments.dropFirst().first(where: { $0.hasPrefix("chrome-extension://") }) {
+    if Bridge.isAllowedOrigin(origin) { NativeHost.run() }
+    exit(1)
+}
 // `Rattle --mcp` is launched by MCP clients (Claude Desktop, Cursor…) as a headless stdio server.
 if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
 

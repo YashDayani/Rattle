@@ -1,5 +1,6 @@
 import SwiftUI
 import Cocoa
+import Combine
 
 /// What the pointer is over in the open Flow Bar.
 enum FlowBarTarget: Equatable { case dictate, notetaker, notetakerPage, notes, transforms, transformsPage }
@@ -24,6 +25,10 @@ enum FlowBarLayout {
     static var pillMidY: CGFloat { panel.height - bottomInset - pillHeight / 2 }
     static var rowMidY: CGFloat { panel.height - rowMinY - height / 2 }
     static var tooltipMidY: CGFloat { rowMidY - height / 2 - 10 - 18 }
+    /// The label's centre, measured in from the screen edge (top and bottom bars).
+    static var tooltipDepth: CGFloat { panel.height - tooltipMidY }
+    /// Gap between a left or right bar's edge and its label.
+    static var sideTooltipInset: CGFloat { rowMinY + height + 10 }
 
     static func notetakerWidth(_ hovered: FlowBarTarget?) -> CGFloat { hovered == .notetaker || hovered == .notetakerPage ? wide : control }
     static func transformsWidth(_ hovered: FlowBarTarget?) -> CGFloat { hovered == .transforms || hovered == .transformsPage ? wide : control }
@@ -62,6 +67,67 @@ enum FlowBarLayout {
         }
     }
 }
+
+/// Where the bar sits on screen. The bar is always laid out as if on the bottom edge ("canonical": x runs along the edge,
+/// y is the distance in from it), then rotated or flipped onto the real edge. Pointer positions and the tooltip are
+/// mapped between the two with the helpers here.
+extension FlowBarEdge {
+    var vertical: Bool { self == .left || self == .right }
+    /// Room beside a vertical bar for the label that opens next to the hovered control.
+    static let sideRoom: CGFloat = 260
+    /// Size of the panel on screen.
+    var windowSize: CGSize {
+        vertical ? CGSize(width: Self.sideRoom, height: FlowBarLayout.panel.width) : FlowBarLayout.panel
+    }
+    /// Size the drawn bar takes up, flush with its edge.
+    var barSize: CGSize {
+        vertical ? CGSize(width: FlowBarLayout.panel.height, height: FlowBarLayout.panel.width) : FlowBarLayout.panel
+    }
+    var alignment: Alignment {
+        switch self { case .bottom: return .bottom; case .top: return .top; case .left: return .leading; case .right: return .trailing }
+    }
+    /// The bar is turned by `rotation`, then scaled by `mirror` (each component 1 or -1).
+    var rotation: Angle { vertical ? .degrees(90) : .zero }
+    var mirror: CGSize {
+        switch self { case .top: return CGSize(width: 1, height: -1); case .right: return CGSize(width: -1, height: 1); default: return CGSize(width: 1, height: 1) }
+    }
+    /// Point in the panel's view (AppKit, origin bottom-left) to canonical bar coordinates (y up from the bar's edge).
+    func canonical(fromView p: CGPoint, size: CGSize) -> CGPoint {
+        switch self {
+        case .bottom: return p
+        case .top: return CGPoint(x: p.x, y: size.height - p.y)
+        case .left: return CGPoint(x: size.height - p.y, y: p.x)
+        case .right: return CGPoint(x: size.height - p.y, y: size.width - p.x)
+        }
+    }
+    /// A point `along` the edge and `depth` in from it, in SwiftUI coordinates of the panel.
+    func screenPoint(along a: CGFloat, depth d: CGFloat) -> CGPoint {
+        let w = windowSize
+        switch self {
+        case .bottom: return CGPoint(x: a, y: w.height - d)
+        case .top: return CGPoint(x: a, y: d)
+        case .left: return CGPoint(x: d, y: a)
+        case .right: return CGPoint(x: w.width - d, y: a)
+        }
+    }
+}
+
+private struct FlowBarEdgeKey: EnvironmentKey { static let defaultValue = FlowBarEdge.bottom }
+extension EnvironmentValues {
+    var flowBarEdge: FlowBarEdge {
+        get { self[FlowBarEdgeKey.self] }
+        set { self[FlowBarEdgeKey.self] = newValue }
+    }
+}
+
+/// Undoes the bar's rotation and mirroring for icons and text, so they stay upright on every edge.
+private struct Upright: ViewModifier {
+    @Environment(\.flowBarEdge) var edge
+    func body(content: Content) -> some View {
+        content.scaleEffect(x: edge.mirror.width, y: edge.mirror.height).rotationEffect(-edge.rotation)
+    }
+}
+private extension View { func upright() -> some View { modifier(Upright()) } }
 
 /// Hover state of the Flow Bar. Driven by FlowBarTrackingView, because SwiftUI hover does not fire while another app is frontmost.
 @MainActor
@@ -121,6 +187,8 @@ struct FlowBarView: View {
     @ObservedObject var hover = FlowBarHover.shared
     @ObservedObject var notetaker = NotetakerController.shared
     @ObservedObject var store = AppStore.shared
+    /// The Chrome extension's answer arrives a moment after dictation starts; observing it shows the site icon then.
+    @ObservedObject var browser = BrowserContextStore.shared
     @LocalState private var dots = 0
     private let tick = Timer.publish(every: 0.35, on: .main, in: .common).autoconnect()
 
@@ -134,7 +202,24 @@ struct FlowBarView: View {
     private var idle: Bool { dictation.phase == .idle }
     private var open: Bool { idle && hover.open }
 
+    private var edge: FlowBarEdge { store.settings.flowBarEdge }
+
     var body: some View {
+        let window = edge.windowSize, bar = edge.barSize
+        return ZStack(alignment: edge.alignment) {
+            scene
+                .frame(width: FlowBarLayout.panel.width, height: FlowBarLayout.panel.height)
+                .rotationEffect(edge.rotation)
+                .scaleEffect(x: edge.mirror.width, y: edge.mirror.height)
+                .frame(width: bar.width, height: bar.height)
+            tooltip
+        }
+        .frame(width: window.width, height: window.height)
+        .environment(\.flowBarEdge, edge)
+    }
+
+    /// The bar itself, drawn on the bottom edge.
+    private var scene: some View {
         ZStack {
             // Nearly invisible fill under the pointer zone, so the transparent panel still gets mouse events there.
             if idle {
@@ -144,7 +229,6 @@ struct FlowBarView: View {
             }
             controls
             pill
-            tooltip
         }
         .frame(width: FlowBarLayout.panel.width, height: FlowBarLayout.panel.height)
         .animation(Self.quick, value: open)
@@ -158,7 +242,7 @@ struct FlowBarView: View {
         // The icon and dictation content are overlays, so they never decide the pill's size.
         return Capsule().fill(lit ? Self.edge : Color.black.opacity(resting ? 0.5 : 1))
             .overlay(Capsule().strokeBorder(lit ? Self.edgeLit : (resting ? Color.white.opacity(0.5) : Self.edge), lineWidth: 1))
-            .overlay { Icon("mic", 15).foregroundStyle(.white).opacity(open ? 1 : 0).scaleEffect(open ? 1 : 0.4) }
+            .overlay { Icon("mic", 15).foregroundStyle(.white).upright().opacity(open ? 1 : 0).scaleEffect(open ? 1 : 0.4) }
             .overlay { content }
             .frame(width: pillWidth, height: pillHeight)
             .clipShape(Capsule())
@@ -166,15 +250,31 @@ struct FlowBarView: View {
             // Bottom edge stays put, so the pill grows upward.
             .position(x: FlowBarLayout.centerX, y: FlowBarLayout.panel.height - FlowBarLayout.bottomInset - pillHeight / 2)
             .animation(.spring(response: 0.3, dampingFraction: 0.78), value: dictation.phase)
+            .animation(.spring(response: 0.3, dampingFraction: 0.78), value: siteIcon != nil)
     }
 
     private var pillHeight: CGFloat { idle && !open ? FlowBarLayout.pillHeight : FlowBarLayout.height }
     private var pillWidth: CGFloat {
         switch dictation.phase {
         case .idle: return open ? FlowBarLayout.wide : 40
-        case .listening(let hf): return hf ? 150 : 112
-        case .processing: return 76
+        case .listening(let hf): return (hf ? 150 : 112) + siteIconSpace
+        case .processing: return 76 + siteIconSpace
         case .message(let m): return min(300, CGFloat(m.count) * 6.4 + 36)
+        }
+    }
+
+    /// The icon of the web page being dictated into, when the Chrome extension sent one.
+    private var siteIcon: NSImage? { dictation.browserContext?.icon }
+    private var siteIconSpace: CGFloat { siteIcon == nil ? 0 : 24 }
+
+    @ViewBuilder private var siteIconView: some View {
+        if let icon = siteIcon {
+            Image(nsImage: icon).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                .frame(width: 16, height: 16)
+                .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+                .upright()
+                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                .accessibilityHidden(true)
         }
     }
 
@@ -183,7 +283,8 @@ struct FlowBarView: View {
         case .idle: EmptyView()
         case .listening(let hf):
             HStack(spacing: 8) {
-                if hf { Icon("hands.sparkles.fill", 12).foregroundStyle(.white.opacity(0.85)) }
+                siteIconView
+                if hf { Icon("hands.sparkles.fill", 12).foregroundStyle(.white.opacity(0.85)).upright() }
                 HStack(spacing: 2.5) {
                     ForEach(0..<dictation.levels.count, id: \.self) { i in
                         Capsule().fill(.white)
@@ -193,13 +294,16 @@ struct FlowBarView: View {
                 .animation(.easeOut(duration: 0.08), value: dictation.levels)
             }
         case .processing:
-            HStack(spacing: 5) {
-                ForEach(0..<3, id: \.self) { i in
-                    Circle().fill(.white.opacity(i == dots % 3 ? 1 : 0.35)).frame(width: 5, height: 5)
+            HStack(spacing: 8) {
+                siteIconView
+                HStack(spacing: 5) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle().fill(.white.opacity(i == dots % 3 ? 1 : 0.35)).frame(width: 5, height: 5)
+                    }
                 }
             }.onReceive(tick) { _ in dots += 1 }
         case .message(let m):
-            Text(m).font(Theme.sans(11, .medium)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 12)
+            Text(m).font(Theme.sans(11, .medium)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 12).upright()
         }
     }
 
@@ -210,19 +314,19 @@ struct FlowBarView: View {
         return ZStack {
             widening(main: .notetaker, more: .notetakerPage) {
                 if notetaker.state == .recording { Circle().fill(.red).frame(width: 9, height: 9) }
-                else { Icon("record.circle", 14).foregroundStyle(.white) }
+                else { Icon("record.circle", 14).foregroundStyle(.white).upright() }
             }
             .modifier(Slot(open: open, minX: FlowBarLayout.notetakerMinX, width: FlowBarLayout.notetakerWidth(h)))
             round("note.text", .notes)
                 .modifier(Slot(open: open, minX: FlowBarLayout.notesMinX(h), width: FlowBarLayout.control))
-            widening(main: .transforms, more: .transformsPage) { Icon("wand.and.stars", 14).foregroundStyle(.white) }
+            widening(main: .transforms, more: .transformsPage) { Icon("wand.and.stars", 14).foregroundStyle(.white).upright() }
                 .modifier(Slot(open: open, minX: FlowBarLayout.transformsMinX(h), width: FlowBarLayout.transformsWidth(h)))
         }
     }
 
     private func round(_ icon: String, _ target: FlowBarTarget) -> some View {
         let lit = hover.target == target
-        return Icon(icon, 14).foregroundStyle(.white)
+        return Icon(icon, 14).foregroundStyle(.white).upright()
             .frame(width: FlowBarLayout.control, height: FlowBarLayout.height)
             .background(Circle().fill(lit ? Self.edge : Color.black))
             .overlay(Circle().strokeBorder(lit ? Self.edgeLit : Self.edge, lineWidth: 1.5))
@@ -255,18 +359,18 @@ struct FlowBarView: View {
 
     private var tooltip: some View {
         let t = hover.lastTarget
-        let label: String, key: String?
+        let text: String, key: String?
         switch t {
-        case .dictate: label = "Dictate"; key = store.settings.pushTitle
-        case .notetaker: label = notetaker.state == .recording ? "Stop meeting" : "Start meeting"; key = nil
-        case .notetakerPage: label = "Open Meetings"; key = nil
-        case .notes: label = "Open Notes"; key = nil
-        case .transforms: label = "Transforms"; key = store.settings.commandModeEnabled ? store.settings.commandTitle : nil
-        case .transformsPage: label = "Open Transforms"; key = nil
+        case .dictate: text = "Dictate"; key = store.settings.pushTitle
+        case .notetaker: text = notetaker.state == .recording ? "Stop meeting" : "Start meeting"; key = nil
+        case .notetakerPage: text = "Open Meetings"; key = nil
+        case .notes: text = "Open Notes"; key = nil
+        case .transforms: text = "Transforms"; key = store.settings.commandModeEnabled ? store.settings.commandTitle : nil
+        case .transformsPage: text = "Open Transforms"; key = nil
         }
         let visible = open && hover.target != nil
-        return HStack(spacing: 5) {
-            Text(label).font(Theme.sans(16))
+        let chip = HStack(spacing: 5) {
+            Text(text).font(Theme.sans(16))
             if let key { Text(key).font(Theme.sans(16, .bold)) }
         }
         .foregroundStyle(.white).lineLimit(1).fixedSize()
@@ -274,10 +378,23 @@ struct FlowBarView: View {
         .background(Capsule().fill(Color.black))
         .overlay(Capsule().strokeBorder(Self.edge, lineWidth: 1))
         .opacity(visible ? 1 : 0)
-        .position(x: FlowBarLayout.midX(of: t), y: FlowBarLayout.tooltipMidY)
+        let along = FlowBarLayout.midX(of: t)
+        let size = edge.windowSize
+        // Above the control on the top and bottom edges; beside it, on the screen side, on the left and right.
+        let tip: AnyView
+        switch edge {
+        case .bottom, .top:
+            let p = edge.screenPoint(along: along, depth: FlowBarLayout.tooltipDepth)
+            tip = AnyView(chip.position(x: p.x, y: p.y))
+        case .left:
+            tip = AnyView(chip.padding(.leading, FlowBarLayout.sideTooltipInset).frame(width: size.width, height: 36, alignment: .leading).position(x: size.width / 2, y: along))
+        case .right:
+            tip = AnyView(chip.padding(.trailing, FlowBarLayout.sideTooltipInset).frame(width: size.width, height: 36, alignment: .trailing).position(x: size.width / 2, y: along))
+        }
         // The label glides to the next control (180ms) and fades in and out (120ms).
-        .animation(.easeInOut(duration: 0.18), value: hover.lastTarget)
-        .animation(.easeInOut(duration: 0.12), value: visible)
+        return tip
+            .animation(.easeInOut(duration: 0.18), value: hover.lastTarget)
+            .animation(.easeInOut(duration: 0.12), value: visible)
     }
 }
 
@@ -298,28 +415,66 @@ private struct Slot: ViewModifier {
 
 /// Sits on top of the SwiftUI content and turns pointer movement and clicks into FlowBarHover updates.
 /// Uses an always-active tracking area so it works while another app is frontmost.
+/// Dragging the bar moves the whole panel; on release it snaps to the nearest screen edge.
 final class FlowBarTrackingView: NSView {
+    var edge: FlowBarEdge = .bottom
+    var onDragEnd: ((NSPoint) -> Void)?
+    private var downPoint: CGPoint?
+    private var dragOrigin: (mouse: NSPoint, window: NSPoint)?
+    private var dragging = false
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
-    private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
+    private func point(_ e: NSEvent) -> CGPoint { edge.canonical(fromView: convert(e.locationInWindow, from: nil), size: bounds.size) }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { FlowBarHover.shared.pointer(at: point(event)) }
     override func mouseMoved(with event: NSEvent) { FlowBarHover.shared.pointer(at: point(event)) }
     override func mouseExited(with event: NSEvent) { FlowBarHover.shared.pointer(at: nil) }
-    override func mouseDown(with event: NSEvent) { FlowBarHover.shared.click(at: point(event)) }
+
+    override func mouseDown(with event: NSEvent) {
+        downPoint = point(event)
+        dragging = false
+        if let w = window { dragOrigin = (NSEvent.mouseLocation, w.frame.origin) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = dragOrigin, let w = window else { return }
+        let m = NSEvent.mouseLocation
+        if !dragging {
+            guard hypot(m.x - start.mouse.x, m.y - start.mouse.y) > 5 else { return }
+            dragging = true
+            FlowBarHover.shared.pointer(at: nil)
+        }
+        w.setFrameOrigin(NSPoint(x: start.window.x + m.x - start.mouse.x, y: start.window.y + m.y - start.mouse.y))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { downPoint = nil; dragOrigin = nil; dragging = false }
+        if dragging { onDragEnd?(NSEvent.mouseLocation) }
+        else if let p = downPoint { FlowBarHover.shared.click(at: p) }
+    }
 }
 
 @MainActor
 final class FlowBarWindow {
     private let panel: NSPanel
+    private let tracker: FlowBarTrackingView
+    private let store = AppStore.shared
+    private var edge: FlowBarEdge
+    /// Screen the bar was last dropped on; nil follows the main screen.
+    private var screen: NSScreen?
+    private var cancellables = Set<AnyCancellable>()
+    private var hideWork: DispatchWorkItem?
+    private var animateNext = false
 
     init() {
-        let size = FlowBarLayout.panel
+        edge = store.settings.flowBarEdge
+        let size = edge.windowSize
         panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -332,25 +487,89 @@ final class FlowBarWindow {
 
         let container = NSView(frame: NSRect(origin: .zero, size: size))
         let host = NSHostingView(rootView: FlowBarView())
-        let tracker = FlowBarTrackingView(frame: container.bounds)
+        tracker = FlowBarTrackingView(frame: container.bounds)
+        tracker.edge = edge
         for v in [host, tracker] as [NSView] {
             v.frame = container.bounds
             v.autoresizingMask = [.width, .height]
             container.addSubview(v)
         }
         panel.contentView = container
+        tracker.onDragEnd = { [weak self] mouse in self?.finishDrag(at: mouse) }
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reposition() }
+            MainActor.assumeIsolated {
+                if let s = self?.screen, !NSScreen.screens.contains(s) { self?.screen = nil }
+                self?.reposition()
+            }
         }
         reposition()
     }
 
-    func reposition() {
-        guard let screen = NSScreen.main else { return }
-        let f = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: f.midX - FlowBarLayout.panel.width / 2, y: f.minY + 2))
+    /// Starts following the settings and the dictation state. Call once the app has launched.
+    func start() {
+        guard cancellables.isEmpty else { return }
+        let prefs = store.$settings
+            .map { (edge: $0.flowBarEdge, show: $0.showFlowBar, always: $0.flowBarAlwaysShow) }
+            .removeDuplicates { $0 == $1 }
+        Publishers.CombineLatest(prefs, DictationController.shared.$phase)
+            .sink { [weak self] prefs, phase in
+                MainActor.assumeIsolated { self?.update(edge: prefs.edge, show: prefs.show, always: prefs.always, busy: phase != .idle) }
+            }
+            .store(in: &cancellables)
     }
 
-    func setVisible(_ v: Bool) { v ? panel.orderFrontRegardless() : panel.orderOut(nil) }
+    private func update(edge newEdge: FlowBarEdge, show: Bool, always: Bool, busy: Bool) {
+        if newEdge != edge {
+            edge = newEdge
+            tracker.edge = newEdge
+            reposition(animated: animateNext)
+        }
+        animateNext = false
+        if show && (always || busy) {
+            hideWork?.cancel()
+            if !panel.isVisible { reposition() }
+            panel.orderFrontRegardless()
+        } else if panel.isVisible {
+            hideWork?.cancel()
+            // Let the pill finish shrinking after dictation before it goes away.
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                let s = self.store.settings
+                if !(s.showFlowBar && (s.flowBarAlwaysShow || DictationController.shared.phase != .idle)) { self.panel.orderOut(nil) }
+            }
+            hideWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + (show ? 0.4 : 0), execute: work)
+        }
+    }
+
+    func reposition(animated: Bool = false) {
+        guard let screen = screen ?? NSScreen.main else { return }
+        let f = screen.visibleFrame, s = edge.windowSize, inset: CGFloat = 2
+        let origin: NSPoint
+        switch edge {
+        case .bottom: origin = NSPoint(x: f.midX - s.width / 2, y: f.minY + inset)
+        case .top: origin = NSPoint(x: f.midX - s.width / 2, y: f.maxY - s.height - inset)
+        case .left: origin = NSPoint(x: f.minX + inset, y: f.midY - s.height / 2)
+        case .right: origin = NSPoint(x: f.maxX - s.width - inset, y: f.midY - s.height / 2)
+        }
+        // Animating a resize would stretch the bar between orientations, so only glide when the size is unchanged.
+        panel.setFrame(NSRect(origin: origin, size: s), display: true, animate: animated && panel.frame.size == s)
+    }
+
+    /// The bar was dropped at `mouse`: snap to the nearest edge of the screen it was dropped on.
+    private func finishDrag(at mouse: NSPoint) {
+        guard let target = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
+        screen = target == NSScreen.main ? nil : target
+        let f = target.frame
+        let distances: [(FlowBarEdge, CGFloat)] = [(.left, mouse.x - f.minX), (.right, f.maxX - mouse.x), (.bottom, mouse.y - f.minY), (.top, f.maxY - mouse.y)]
+        let nearest = distances.min { $0.1 < $1.1 }?.0 ?? edge
+        FlowBarHover.shared.pointer(at: nil)
+        if nearest == edge {
+            reposition(animated: true)
+        } else {
+            animateNext = true
+            store.settings.flowBarEdge = nearest
+        }
+    }
 }

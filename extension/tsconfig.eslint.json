@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "ESLint tests",
+  "extends": "./packages/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ESNext"
+  },
+  "include": [
+    "packages/groq/test/*.test.ts",
+    "packages/history/test/*.test.ts",
+    "packages/shared/test/*.test.ts",
+    "packages/storage/test/*.test.ts"
+  ]
+}

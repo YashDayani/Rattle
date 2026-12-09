@@ -2,7 +2,7 @@ import SwiftUI
 import ServiceManagement
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general = "General", shortcuts = "Shortcuts", system = "System", notetaker = "Meetings", ai = "AI", mcp = "MCP", migration = "Migration", model = "Model", privacy = "Data and Privacy"
+    case general = "General", shortcuts = "Shortcuts", system = "System", notetaker = "Meetings", ai = "AI", chrome = "Chrome", mcp = "MCP", migration = "Migration", model = "Model", privacy = "Data and Privacy"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .system: return "laptopcomputer"
         case .notetaker: return "record.circle"
         case .ai: return "sparkle"
+        case .chrome: return "globe"
         case .mcp: return "powerplug"
         case .migration: return "square.and.arrow.down"
         case .model: return "cpu"
@@ -57,6 +58,7 @@ struct SettingsModal: View {
                     case .system: SystemTab()
                     case .notetaker: NotetakerTab()
                     case .ai: AITab()
+                    case .chrome: ChromeTab()
                     case .mcp: MCPTab()
                     case .migration: MigrationTab()
                     case .model: ModelTab()
@@ -142,11 +144,16 @@ struct SystemTab: View {
                     NSApp.setActivationPolicy($0 ? .regular : .accessory)
                 })).toggleStyle(ThemeSwitchStyle()).labelsHidden()
             }
-            SettingRow(title: "Show Flow Bar", detail: "The pill at the bottom of your screen while dictating.") {
-                Toggle("", isOn: Binding(get: { store.settings.showFlowBar }, set: {
-                    store.settings.showFlowBar = $0
-                    (NSApp.delegate as? AppDelegate)?.flowBar.setVisible($0)
-                })).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+            SettingRow(title: "Show Flow Bar", detail: "The pill on the edge of your screen while dictating.") {
+                Toggle("", isOn: $store.settings.showFlowBar).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+            }
+            if store.settings.showFlowBar {
+                SettingRow(title: "Flow Bar position", detail: "Pick an edge, or drag the bar to any side of your screen.") {
+                    Dropdown(selection: $store.settings.flowBarEdge, options: FlowBarEdge.allCases.map { ($0, $0.title) }, width: 160)
+                }
+                SettingRow(title: "Always show Flow Bar", detail: "Turn off to hide it until you dictate. It appears while you speak and goes away after.") {
+                    Toggle("", isOn: $store.settings.flowBarAlwaysShow).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+                }
             }
             SettingRow(title: "Dictation sounds", detail: "Play a soft cue when dictation starts and stops.", last: true) {
                 Toggle("", isOn: $store.settings.soundsEnabled).toggleStyle(ThemeSwitchStyle()).labelsHidden()
@@ -289,6 +296,9 @@ struct NotetakerTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Card {
+                SettingRow(title: "Offer to record calls", detail: "When another app starts using your microphone, like Zoom, Meet, Teams or FaceTime, Rattle asks whether to record it. Nothing records until you click Record.") {
+                    Toggle("", isOn: $store.settings.notetakerOfferWhenMicInUse).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+                }
                 SettingRow(title: "Record call audio", detail: "Capture what your Mac is playing so the other side of a call is transcribed too. macOS asks for System Audio Recording permission the first time.") {
                     Toggle("", isOn: $store.settings.notetakerCaptureSystemAudio).toggleStyle(ThemeSwitchStyle()).labelsHidden()
                 }

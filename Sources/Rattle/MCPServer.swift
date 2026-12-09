@@ -71,15 +71,24 @@ enum MCPServer {
 
     // MARK: Data (read fresh on every call so it always matches what the app has saved)
 
-    private static func load<T: Decodable>(_ file: String) -> [T] {
-        guard let data = try? Data(contentsOf: AppStore.supportDir.appendingPathComponent(file + ".json")) else { return [] }
-        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
-        return (try? d.decode([T].self, from: data)) ?? []
+    private static func load<T: StoredRecord>(_ file: String) -> [T] {
+        ((try? StoreFiles.read(file, in: AppStore.supportDir)) ?? nil) ?? []
     }
 
-    private static func save<T: Encodable>(_ items: [T], _ file: String) {
-        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; e.outputFormatting = .prettyPrinted
-        try? e.encode(items).write(to: AppStore.supportDir.appendingPathComponent(file + ".json"), options: .atomic)
+    /// Reads `file`, lets `change` edit the records, and writes them back only if they changed, all under the lock
+    /// the app also takes. A file that can't be read is never written over.
+    private static func edit<T: StoredRecord>(_ file: String, _ change: (inout [T]) -> String) -> String {
+        let dir = AppStore.supportDir
+        return StoreFiles.withLock(in: dir) {
+            let before: [T]
+            do { before = try StoreFiles.read(file, in: dir) ?? [] }
+            catch { return "Rattle couldn't read its \(file) file, so nothing was changed. Open Rattle to check it." }
+            var items = before
+            let message = change(&items)
+            guard items != before else { return message }
+            do { try StoreFiles.write(items, file, in: dir) } catch { return "Couldn't save the change: \(error.localizedDescription)" }
+            return message
+        }
     }
 
     private static var settings: Settings {
@@ -234,53 +243,60 @@ enum MCPServer {
         properties: ["text": str("The note's text (Markdown)."), "title": str("Optional title. Defaults to the first line."), "pinned": ["type": "boolean", "description": "Pin the note."]], required: ["text"], writes: true) { a in
         let text = (a["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return "Provide non-empty text." }
-        var notes = load("notes") as [Note]
         var n = Note(text: text, pinned: bool(a["pinned"]) ?? false)
         if let t = a["title"] as? String, !t.isEmpty { n.customTitle = t }
-        notes.insert(n, at: 0); save(notes, "notes")
-        return "Created note “\(n.title)” · id \(n.id)."
+        return edit("notes") { (notes: inout [Note]) in
+            notes.insert(n, at: 0)
+            return "Created note “\(n.title)” · id \(n.id)."
+        }
     }
 
     private static let updateNote = Tool(name: "update_note", description: "Replace a note's text and/or change whether it's pinned. Fields you leave out stay as they are.",
         properties: ["id": str("Note id."), "text": str("New full text for the note."), "title": str("New title."), "pinned": ["type": "boolean", "description": "Pin or unpin."]], required: ["id"], writes: true) { a in
         guard let id = uuidArg(a) else { return "Provide a valid note id." }
-        var notes = load("notes") as [Note]
-        guard let i = notes.firstIndex(where: { $0.id == id }) else { return "No note with id \(id)." }
-        if let t = a["text"] as? String { notes[i].text = t }
-        if let t = a["title"] as? String { notes[i].customTitle = t.isEmpty ? nil : t }
-        if let p = bool(a["pinned"]) { notes[i].pinned = p }
-        notes[i].updated = Date(); save(notes, "notes")
-        return "Updated note “\(notes[i].title)”."
+        return edit("notes") { (notes: inout [Note]) in
+            guard let i = notes.firstIndex(where: { $0.id == id }) else { return "No note with id \(id)." }
+            if let t = a["text"] as? String { notes[i].text = t }
+            if let t = a["title"] as? String { notes[i].customTitle = t.isEmpty ? nil : t }
+            if let p = bool(a["pinned"]) { notes[i].pinned = p }
+            notes[i].updated = Date()
+            return "Updated note “\(notes[i].title)”."
+        }
     }
 
     private static let deleteNote = Tool(name: "delete_note", description: "Permanently delete a note. This can't be undone, so confirm with the user first.",
         properties: ["id": str("Note id.")], required: ["id"], writes: true, destructive: true) { a in
         guard let id = uuidArg(a) else { return "Provide a valid note id." }
-        var notes = load("notes") as [Note]
-        guard let i = notes.firstIndex(where: { $0.id == id }) else { return "No note with id \(id)." }
-        let title = notes.remove(at: i).title; save(notes, "notes")
-        return "Deleted note “\(title)”."
+        return edit("notes") { (notes: inout [Note]) in
+            guard let i = notes.firstIndex(where: { $0.id == id }) else { return "No note with id \(id)." }
+            return "Deleted note “\(notes.remove(at: i).title)”."
+        }
     }
 
     private static let updateMeeting = Tool(name: "update_meeting", description: "Rename a meeting and/or replace its notes (summary, Markdown). Fields you leave out stay as they are. The transcript can't be edited.",
         properties: ["id": str("Meeting id."), "title": str("New title."), "summary": str("New notes for the meeting, in Markdown.")], required: ["id"], writes: true) { a in
         guard let id = uuidArg(a) else { return "Provide a valid meeting id." }
-        var ms = load("meetings") as [Meeting]
-        guard let i = ms.firstIndex(where: { $0.id == id }) else { return "No meeting with id \(id)." }
-        if let t = (a["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { ms[i].title = t }
-        if let s = a["summary"] as? String { ms[i].summary = s; ms[i].summaryError = nil }
-        save(ms, "meetings")
-        return "Updated meeting “\(ms[i].title)”."
+        return edit("meetings") { (ms: inout [Meeting]) in
+            guard let i = ms.firstIndex(where: { $0.id == id }) else { return "No meeting with id \(id)." }
+            if let t = (a["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { ms[i].title = t }
+            if let s = a["summary"] as? String { ms[i].summary = s; ms[i].summaryError = nil }
+            return "Updated meeting “\(ms[i].title)”."
+        }
     }
 
     private static let deleteMeeting = Tool(name: "delete_meeting", description: "Permanently delete a meeting, including its transcript and saved recording. This can't be undone, so confirm with the user first.",
         properties: ["id": str("Meeting id.")], required: ["id"], writes: true, destructive: true) { a in
         guard let id = uuidArg(a) else { return "Provide a valid meeting id." }
-        var ms = load("meetings") as [Meeting]
-        guard let i = ms.firstIndex(where: { $0.id == id }) else { return "No meeting with id \(id)." }
-        let m = ms.remove(at: i)
-        if let url = m.audioURL { try? FileManager.default.removeItem(at: url) }
-        save(ms, "meetings")
-        return "Deleted meeting “\(m.title)”."
+        var removed: Meeting?
+        let message = edit("meetings") { (ms: inout [Meeting]) in
+            guard let i = ms.firstIndex(where: { $0.id == id }) else { return "No meeting with id \(id)." }
+            removed = ms.remove(at: i)
+            return "Deleted meeting “\(removed!.title)”."
+        }
+        // Only remove the recording once the meeting is really gone from the file.
+        if let m = removed, !(load("meetings") as [Meeting]).contains(where: { $0.id == m.id }), let url = m.audioURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        return message
     }
 }

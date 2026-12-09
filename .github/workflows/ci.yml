@@ -5,11 +5,23 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only: CI never needs to write to the repository. There is no pull_request_target anywhere, so a fork's
+# code never runs with this repository's token or secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Mac app
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Run the tests
         run: swift test
       - name: Build universal app
@@ -25,6 +37,10 @@ jobs:
             echo "non-system library linked"; exit 1
           fi
           echo "only system libraries are linked"
+      - name: The native host allows the store and dev extension ids
+        run: |
+          grep -q '"macfbandfffgldjgfibcbnlpinagjggc"' Sources/Rattle/Bridge.swift
+          grep -q '"njfgkfbjjmofmcajbdkmkogdlanjjepo"' Sources/Rattle/Bridge.swift
       - name: Check the release scripts
         run: |
           sh -n scripts/setup-update-signing.sh
@@ -32,3 +48,35 @@ jobs:
           swiftc -typecheck scripts/generate_update_key.swift
           swiftc -typecheck scripts/sign_update.swift
           python3 -m py_compile .github/scripts/release_notes.py
+
+  extension:
+    name: Chrome extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: extension/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: extension/.nvmrc
+          cache: pnpm
+          cache-dependency-path: extension/pnpm-lock.yaml
+      - name: Install from the lockfile, without dependencies' install scripts
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm copy-env
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm type-check
+      - run: pnpm lint
+      - name: The store build passes its checks
+        run: pnpm zip:store
+      - name: Known vulnerabilities in shipped dependencies (report only)
+        continue-on-error: true
+        run: pnpm audit --prod

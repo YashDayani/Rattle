@@ -24,6 +24,11 @@ enum Theme {
     static let heroField = Color.white.opacity(0.95)                    // always-light inputs inside hero cards
     static let warn = dyn(0xf28c1a, 0xf5a04a)                           // amber notices
     static let speaker = dyn(0x3366b3, 0x7ba7e0)                        // the other party in a transcript
+    // The cross-promotion banner: warm paper lit by peach, sky and rose glows.
+    static let promoBase = dyn(0xf8f1e6, 0x262320)
+    static let promoWarm = dyn(0xf7bf8f, 0x94521f)
+    static let promoCool = dyn(0xb9d2f2, 0x2b4c78)
+    static let promoRose = dyn(0xf4c2bb, 0x5e3431)
 
     /// Corner-radius scale. Use these instead of literals so every surface shares one rhythm.
     enum Radius {

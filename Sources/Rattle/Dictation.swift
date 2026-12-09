@@ -28,6 +28,11 @@ final class DictationController: ObservableObject {
     private var commandHeld = false
     private var startedAt = Date()
     private var frontApp: NSRunningApplication?
+
+    /// The page this dictation is going into, if the Chrome extension described it (for the Flow Bar).
+    var browserContext: BrowserContext? {
+        phase == .idle ? nil : BrowserContextStore.shared.context(for: frontApp?.bundleIdentifier, since: startedAt)
+    }
     private var maxTimer: Timer?
     private var lastLevelPush = Date.distantPast
     private var store: AppStore { .shared }
@@ -188,8 +193,11 @@ final class DictationController: ObservableObject {
         phase = .processing
         let settings = store.settings
         let dict = store.dictionary, snips = store.snippets
-        let category = StyleCategory.forBundle(frontApp?.bundleIdentifier)
-        let appName = frontApp?.localizedName ?? "Unknown"
+        // In a browser, the Chrome extension says which site and field the text is going to.
+        let browser = BrowserContextStore.shared.context(for: frontApp?.bundleIdentifier, since: startedAt)
+        let category = browser.flatMap { StyleCategory.forHost($0.host) } ?? StyleCategory.forBundle(frontApp?.bundleIdentifier)
+        let appName = browser.map { "\(frontApp?.localizedName ?? "Browser") · \($0.site)" } ?? frontApp?.localizedName ?? "Unknown"
+        let contextNote = browser?.promptNote
         let bundleID = frontApp?.bundleIdentifier
         let model = WhisperModel.all.first { $0.id == settings.model } ?? WhisperModel.all[0]
         let mode = self.mode, selection = self.selection
@@ -210,22 +218,30 @@ final class DictationController: ObservableObject {
                     var lite = settings; lite.cleanup = .light
                     let instruction = TextProcessor.process(raw: raw, settings: lite, dictionary: dict, snippets: [], category: .other)
                     guard !instruction.isEmpty else { phase = .idle; return }
-                    text = try await Transforms.command(instruction: instruction, selection: selection, settings: settings)
+                    text = try await Transforms.command(instruction: instruction, selection: selection, settings: settings, context: contextNote)
                 } else {
                     let r = TextProcessor.processDetailed(raw: raw, settings: settings, dictionary: dict, snippets: snips, category: category)
                     text = r.text; corrected = r.corrected; dictFixes = r.dictFixes
                     guard !text.isEmpty else { phase = .idle; return }
                     if let t = store.transform(id: settings.autoTransformID) {
                         // Never lose a dictation because the AI server is slow or offline.
-                        if let out = try? await Transforms.run(t, on: text, settings: settings, timeout: 12), !out.isEmpty { text = out }
+                        if let out = try? await Transforms.run(t, on: text, settings: settings, context: contextNote, timeout: 12), !out.isEmpty { text = out }
                     }
                 }
                 guard !text.isEmpty else { phase = .idle; return }
                 frontApp?.activate()
                 try? await Task.sleep(nanoseconds: 80_000_000)
                 TextInserter.insert(text)
+                let usedPage = contextNote != nil && (settings.autoTransformID != nil || mode == .command)
+                let web = browser.map { WebSource(url: $0.url, title: $0.title, site: $0.site, field: $0.field?.label, style: category.rawValue, usedContext: usedPage) }
+                if let browser, !practiceRun {
+                    let words = text.split { $0.isWhitespace }.count
+                    var bits = ["\(category.shortTitle) style", "\(words) word\(words == 1 ? "" : "s")"]
+                    if usedPage { bits.append("used the page for context") }
+                    BridgeActivity.shared.log(.dictation, mode == .command ? "Command Mode on \(browser.site)" : "Dictated into \(browser.site)", detail: bits.joined(separator: " · "), site: browser.site)
+                }
                 if practiceRun { lastPracticeText = text }
-                else { store.history.insert(HistoryItem(date: Date(), raw: raw, text: text, duration: duration, appName: appName, bundleID: bundleID, corrected: corrected, dictFixes: dictFixes), at: 0) }
+                else { store.history.insert(HistoryItem(date: Date(), raw: raw, text: text, duration: duration, appName: appName, bundleID: bundleID, corrected: corrected, dictFixes: dictFixes, web: web), at: 0) }
                 if settings.soundsEnabled { Sounds.shared.play("done") }
                 phase = .idle
             } catch {

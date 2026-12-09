@@ -11,7 +11,41 @@ struct HistoryItem: Codable, Identifiable, Equatable {
     var bundleID: String? = nil
     var corrected: Int? = nil     // filler words / stutters removed
     var dictFixes: Int? = nil     // dictionary replacements applied
+    /// The web page the text went into, when the Chrome extension said so.
+    var web: WebSource? = nil
+    // Sync with the Chrome extension (see HistorySync.swift). All optional so older files still read.
+    /// Pinned in the extension's side panel.
+    var pinned: Bool? = nil
+    /// When the user last changed this record (pin), epoch ms. The newer side wins in a sync.
+    var updatedAt: Int64? = nil
+    /// Strictly increasing stamp set whenever this store adds or changes the record; the sync cursor.
+    var rev: Int64? = nil
+    /// The record's id in the extension, for dictation done in Chrome. Nil for records made here.
+    var syncID: String? = nil
+    /// "chrome" for dictation done in the browser; nil means this app.
+    var source: String? = nil
+    /// The extension's speech model and detected language, kept so they round-trip.
+    var model: String? = nil
+    var language: String? = nil
     var words: Int { text.split { $0.isWhitespace }.count }
+    /// The id both sides agree on: the extension's id for Chrome dictation, else this record's UUID.
+    var syncKey: String { syncID ?? id.uuidString }
+}
+
+/// A web page something in Rattle came from or went to, as the Chrome extension reported it.
+struct WebSource: Codable, Equatable {
+    var url: String
+    var title: String
+    var site: String
+    /// The field's label ("Message Body"), when the page names it.
+    var field: String? = nil
+    /// The Style category used, e.g. "email".
+    var style: String? = nil
+    /// Whether the text around the cursor was given to the AI.
+    var usedContext: Bool? = nil
+
+    var link: URL? { URL(string: url) }
+    var styleTitle: String? { style.flatMap(StyleCategory.init(rawValue:))?.shortTitle }
 }
 
 struct DictionaryEntry: Codable, Identifiable, Equatable {
@@ -29,6 +63,8 @@ struct Note: Codable, Identifiable, Equatable {
     /// Optional explicit title. Empty falls back to the first line of the text.
     var customTitle: String? = nil
     var folderID: UUID? = nil
+    /// The page a note was saved or summarized from, via the Chrome extension.
+    var source: WebSource? = nil
 
     private var lines: [Substring] { text.split(separator: "\n", omittingEmptySubsequences: true).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
     /// The first non-empty line.
@@ -99,6 +135,10 @@ struct Meeting: Codable, Identifiable, Equatable {
     var capturedSystemAudio: Bool = false
     /// File name of the meeting's recording inside `AppStore.recordingsDir`, if one was saved.
     var audioFile: String? = nil
+    /// People in the call, as the Chrome extension read them from the meeting page.
+    var participants: [String] = []
+    /// The meeting page (Google Meet, Zoom, Teams) when the recording was started from the browser.
+    var sourceURL: String? = nil
 
     var audioURL: URL? {
         guard let f = audioFile else { return nil }
@@ -201,6 +241,13 @@ enum CleanupLevel: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Which edge of the screen the Flow Bar sits on.
+enum FlowBarEdge: String, Codable, CaseIterable, Identifiable {
+    case bottom, top, left, right
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
 enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }
@@ -264,6 +311,10 @@ struct Settings: Codable, Equatable {
     var appearance: AppearanceMode = .system
     var showInDock: Bool = true
     var showFlowBar: Bool = true
+    /// Which screen edge the Flow Bar sits on. Set in Settings, or by dragging the bar.
+    var flowBarEdge: FlowBarEdge = .bottom
+    /// When off, the Flow Bar stays hidden until you dictate, and goes away again afterwards.
+    var flowBarAlwaysShow: Bool = true
     var launchAtLogin: Bool = false
     /// Ask GitHub for a newer release each time Rattle starts.
     var autoCheckUpdates: Bool = true
@@ -283,6 +334,8 @@ struct Settings: Codable, Equatable {
     var notetakerSummaries: Bool = true
     var notetakerCaptureSystemAudio: Bool = true
     var notetakerSaveAudio: Bool = true
+    /// Offer to record when another app starts using the microphone (a call).
+    var notetakerOfferWhenMicInUse: Bool = true
     // MCP (local server other apps launch via `Rattle --mcp`)
     var mcpEnabled: Bool = true
     var mcpNotes: Bool = true
@@ -320,6 +373,8 @@ struct Settings: Codable, Equatable {
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         showInDock = try c.decodeIfPresent(Bool.self, forKey: .showInDock) ?? d.showInDock
         showFlowBar = try c.decodeIfPresent(Bool.self, forKey: .showFlowBar) ?? d.showFlowBar
+        flowBarEdge = try c.decodeIfPresent(FlowBarEdge.self, forKey: .flowBarEdge) ?? d.flowBarEdge
+        flowBarAlwaysShow = try c.decodeIfPresent(Bool.self, forKey: .flowBarAlwaysShow) ?? d.flowBarAlwaysShow
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         autoCheckUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) ?? d.autoCheckUpdates
         userName = try c.decodeIfPresent(String.self, forKey: .userName) ?? d.userName
@@ -334,6 +389,7 @@ struct Settings: Codable, Equatable {
         notetakerSummaries = try c.decodeIfPresent(Bool.self, forKey: .notetakerSummaries) ?? d.notetakerSummaries
         notetakerCaptureSystemAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerCaptureSystemAudio) ?? d.notetakerCaptureSystemAudio
         notetakerSaveAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerSaveAudio) ?? d.notetakerSaveAudio
+        notetakerOfferWhenMicInUse = try c.decodeIfPresent(Bool.self, forKey: .notetakerOfferWhenMicInUse) ?? d.notetakerOfferWhenMicInUse
         mcpEnabled = try c.decodeIfPresent(Bool.self, forKey: .mcpEnabled) ?? d.mcpEnabled
         mcpNotes = try c.decodeIfPresent(Bool.self, forKey: .mcpNotes) ?? d.mcpNotes
         mcpMeetings = try c.decodeIfPresent(Bool.self, forKey: .mcpMeetings) ?? d.mcpMeetings
@@ -347,8 +403,9 @@ struct Settings: Codable, Equatable {
     enum Keys: String, CodingKey {
         case translateEnabled, translateTo, bindings, shortcut, commandShortcut, micUID, language, model, soundsEnabled, cleanup, tones, appearance, showInDock, showFlowBar, launchAtLogin, autoCheckUpdates, userName
         case speechEngine, groqKey, groqModel, meetingSpeechModel, summaryModel, summaryFromAudio
-        case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio
+        case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio, notetakerOfferWhenMicInUse
         case mcpEnabled, mcpNotes, mcpMeetings, mcpDictations, mcpSnippets, mcpAllowEdits, onboardingDone
+        case flowBarEdge, flowBarAlwaysShow
     }
 }
 
@@ -356,14 +413,19 @@ struct Settings: Codable, Equatable {
 final class AppStore: ObservableObject {
     static let shared = AppStore()
 
-    @Published var history: [HistoryItem] = [] { didSet { save(history, "history") } }
-    @Published var dictionary: [DictionaryEntry] = [] { didSet { save(dictionary, "dictionary") } }
-    @Published var snippets: [Snippet] = [] { didSet { save(snippets, "snippets") } }
+    @Published var history: [HistoryItem] = [] { didSet { historyDidChange(from: oldValue) } }
+    /// Records deleted from history, so a sync with the extension never brings them back.
+    @Published private(set) var historyTombstones: [HistoryTombstone] = [] { didSet { save(historyTombstones, "history-deleted") } }
+    @Published var dictionary: [DictionaryEntry] = [] { didSet { persist(dictionary, "dictionary") { [unowned self] in self.dictionary = $0 } } }
+    @Published var snippets: [Snippet] = [] { didSet { persist(snippets, "snippets") { [unowned self] in self.snippets = $0 } } }
     @Published var settings = Settings() { didSet { save(settings, "settings") } }
-    @Published var customTransforms: [Transform] = [] { didSet { save(customTransforms, "transforms") } }
-    @Published var meetings: [Meeting] = [] { didSet { save(meetings, "meetings") } }
-    @Published var notes: [Note] = [] { didSet { save(notes, "notes") } }
-    @Published var folders: [Folder] = [] { didSet { save(folders, "folders") } }
+    @Published var customTransforms: [Transform] = [] { didSet { persist(customTransforms, "transforms") } }
+    @Published var meetings: [Meeting] = [] { didSet { persist(meetings, "meetings") { [unowned self] in self.meetings = $0 } } }
+    @Published var notes: [Note] = [] { didSet { persist(notes, "notes") { [unowned self] in self.notes = $0 } } }
+    @Published var folders: [Folder] = [] { didSet { persist(folders, "folders") { [unowned self] in self.folders = $0 } } }
+
+    /// Files that couldn't be read at launch. Each was copied aside (the URL) before Rattle started over with it empty.
+    private(set) var unreadableFiles: [URL] = []
 
     nonisolated static let supportDir: URL = {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Rattle")
@@ -388,25 +450,33 @@ final class AppStore: ObservableObject {
     }
 
     private init() {
-        history = load("history") ?? []
-        dictionary = load("dictionary") ?? []
-        snippets = load("snippets") ?? []
+        history = loadRecords("history") ?? []
+        historyTombstones = loadRecords("history-deleted") ?? []
+        lastRev = HistorySync.maxRev(history, historyTombstones)
+        dictionary = loadRecords("dictionary") ?? []
+        snippets = loadRecords("snippets") ?? []
         if let saved: Settings = load("settings") { settings = saved }
-        else {
+        else if FileManager.default.fileExists(atPath: url("settings.json").path) {
+            // The settings file exists but can't be read: keep a copy, then carry on with defaults.
+            if let copy = StoreFiles.backUp("settings", in: Self.supportDir) { unreadableFiles.append(copy) }
+            settings = Settings()
+        } else {
             // No settings file yet. Someone who kept every default still has history or a model on disk.
             var fresh = Settings(); fresh.onboardingDone = Self.hasPriorUse(in: Self.supportDir); settings = fresh
         }
-        customTransforms = load("transforms") ?? []
-        meetings = load("meetings") ?? []
-        folders = load("folders") ?? []
-        if let saved: [Note] = load("notes") {
+        customTransforms = loadRecords("transforms") ?? []
+        meetings = loadRecords("meetings") ?? []
+        folders = loadRecords("folders") ?? []
+        if let saved: [Note] = loadRecords("notes") {
             notes = saved
         } else if let old = try? String(contentsOf: url("scratchpad.txt"), encoding: .utf8), !old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             // First launch with Notes: carry the old Scratchpad text over as a note. scratchpad.txt is left in place.
             notes = [Note(text: old)]
         }
+        synced = ["meetings": meetings, "notes": notes, "folders": folders, "snippets": snippets, "dictionary": dictionary]
         loading = false
         for n in Self.watched { seen[n] = modified(n) }
+        NotetakerController.recoverInterruptedMeetings(into: self)
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.reloadExternalChanges() } }
     }
 
@@ -416,6 +486,9 @@ final class AppStore: ObservableObject {
     private func modified(_ name: String) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url(name + ".json").path))?[.modificationDate] as? Date
     }
+    /// Each watched file as this process last read or wrote it: the base for merging in another process's edits.
+    private var synced: [String: Any] = [:]
+
     private func reloadExternalChanges() {
         for n in Self.watched {
             let m = modified(n)
@@ -423,13 +496,20 @@ final class AppStore: ObservableObject {
             seen[n] = m
             loading = true; defer { loading = false }
             switch n {
-            case "meetings": if let v: [Meeting] = load(n) { meetings = v }
-            case "notes": if let v: [Note] = load(n) { notes = v }
-            case "folders": if let v: [Folder] = load(n) { folders = v }
-            case "snippets": if let v: [Snippet] = load(n) { snippets = v }
-            default: if let v: [DictionaryEntry] = load(n) { dictionary = v }
+            case "meetings": reload(n) { self.meetings = $0 }
+            case "notes": reload(n) { self.notes = $0 }
+            case "folders": reload(n) { self.folders = $0 }
+            case "snippets": reload(n) { self.snippets = $0 }
+            default: reload(n) { self.dictionary = $0 }
             }
         }
+    }
+
+    /// Picks up another process's edit. An unreadable file is left alone here; the next save copies it aside.
+    private func reload<T: StoredRecord>(_ name: String, apply: ([T]) -> Void) {
+        guard let v: [T] = try? StoreFiles.read(name, in: Self.supportDir) else { return }
+        synced[name] = v
+        apply(v)
     }
 
     private func url(_ name: String) -> URL { Self.supportDir.appendingPathComponent(name) }
@@ -440,11 +520,88 @@ final class AppStore: ObservableObject {
         return try? d.decode(T.self, from: data)
     }
 
+    /// Records from `name`.json; nil when there is no file. A file that can't be read is copied aside first,
+    /// so starting over with an empty list never loses what was in it.
+    private func loadRecords<T: StoredRecord>(_ name: String) -> [T]? {
+        do { return try StoreFiles.read(name, in: Self.supportDir) }
+        catch {
+            if let copy = StoreFiles.backUp(name, in: Self.supportDir) { unreadableFiles.append(copy) }
+            return nil
+        }
+    }
+
     private func save<T: Encodable>(_ value: T, _ name: String) {
         if loading { return }
-        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; e.outputFormatting = .prettyPrinted
-        try? e.encode(value).write(to: url(name + ".json"), options: .atomic)
-        if Self.watched.contains(name) { seen[name] = modified(name) }
+        do { try StoreFiles.withLock(in: Self.supportDir) { try StoreFiles.write(value, name, in: Self.supportDir) } }
+        catch { NSLog("Rattle: couldn't save \(name).json: \(error)") }
+    }
+
+    /// Saves a list. For files another process may also write (the MCP server), this happens under the shared lock,
+    /// and any edit made there since we last looked is merged in rather than overwritten; `apply` receives the merged list.
+    private func persist<T: StoredRecord>(_ value: [T], _ name: String, apply: (([T]) -> Void)? = nil) {
+        if loading { return }
+        guard Self.watched.contains(name) else { save(value, name); return }
+        let dir = Self.supportDir
+        StoreFiles.withLock(in: dir) {
+            var out = value
+            if modified(name) != seen[name] {
+                do {
+                    if let theirs: [T] = try StoreFiles.read(name, in: dir) {
+                        out = StoreFiles.merge(base: synced[name] as? [T] ?? [], mine: value, theirs: theirs)
+                    }
+                } catch {
+                    // Someone left a file we can't read. Keep a copy of it before writing ours.
+                    StoreFiles.backUp(name, in: dir)
+                }
+            }
+            do { try StoreFiles.write(out, name, in: dir) } catch { NSLog("Rattle: couldn't save \(name).json: \(error)"); return }
+            synced[name] = out
+            seen[name] = modified(name)
+            if out != value, let apply { loading = true; apply(out); loading = false }
+        }
+    }
+
+    // MARK: History sync
+
+    /// The highest change stamp handed out; the extension's pull cursor never passes it.
+    private(set) var lastRev: Int64 = 0
+    private var stampingHistory = false
+
+    /// A change stamp later than every earlier one, based on the clock in ms.
+    func nextRev() -> Int64 {
+        lastRev = max(Int64((Date().timeIntervalSince1970 * 1000).rounded()), lastRev + 1)
+        return lastRev
+    }
+
+    /// Stamps added and changed records with a new rev and leaves a tombstone for removed ones, then saves.
+    private func historyDidChange(from old: [HistoryItem]) {
+        if loading || stampingHistory { persist(history, "history"); return }
+        let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var stamped = history
+        var touched = false
+        for i in stamped.indices where before[stamped[i].id] != stamped[i] {
+            stamped[i].rev = nextRev(); touched = true
+        }
+        let keep = Set(stamped.map(\.syncKey))
+        let gone = old.map(\.syncKey).filter { !keep.contains($0) }
+        if !gone.isEmpty { addTombstones(gone.map { ($0, Int64((Date().timeIntervalSince1970 * 1000).rounded())) }) }
+        if touched { stampingHistory = true; history = stamped; stampingHistory = false }
+        else { persist(history, "history") }
+    }
+
+    private func addTombstones(_ deleted: [(id: String, at: Int64)]) {
+        let known = Set(historyTombstones.map(\.id))
+        var seen = Set<String>()
+        let fresh = deleted.filter { !known.contains($0.id) && seen.insert($0.id).inserted }
+        guard !fresh.isEmpty else { return }
+        historyTombstones += fresh.map { HistoryTombstone(id: $0.id, at: $0.at, rev: nextRev()) }
+    }
+
+    /// Applies what the extension sent: deletes first (they always win), then new and changed records.
+    func applyBrowserHistory(records: [SyncRecord], deleted: [(id: String, at: Int64)]) {
+        addTombstones(deleted)
+        let next = HistorySync.apply(records, to: history, tombstoned: Set(historyTombstones.map(\.id)))
+        if next != history { history = next }
     }
 
     var allTransforms: [Transform] { Transforms.builtIns + customTransforms }

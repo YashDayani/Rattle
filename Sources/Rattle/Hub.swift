@@ -266,6 +266,7 @@ struct DictationPage: View {
                     stat("speedometer", "\(store.averageWPM) WPM")
                 }.padding(.top, 10)
             }
+            ChromePromoBanner()
             Card {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -326,7 +327,10 @@ struct HistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 32) {
             Text(item.date, style: .time).font(Theme.sans(13)).foregroundStyle(Theme.muted).frame(width: 66, alignment: .leading)
-            Text(item.text).font(Theme.sans(15)).lineSpacing(2).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(item.text).font(Theme.sans(15)).lineSpacing(2).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                if let web = item.web { WebSourceChip(source: web) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
                 Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(item.text, forType: .string); copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false } } label: {

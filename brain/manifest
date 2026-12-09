@@ -1,0 +1,13 @@
+# Brain manifest - read by _meta/build-tree.sh and _meta/lint.sh.
+name = rattle-brain
+purpose = single context source for the Rattle monorepo (Mac app + Chrome extension)
+human_front_door = yes
+forbid_emdash = no
+commit_policy = ask
+
+category rules rule 200
+category refs ref 1000
+category knowledge decision,gotcha,howto,fact 60
+
+singleton state 30
+singleton preferences 0

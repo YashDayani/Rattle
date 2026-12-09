@@ -214,8 +214,9 @@ private struct NoteCard: View {
                         .lineLimit(3).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                HStack {
+                HStack(spacing: 8) {
                     Text(note.updatedLabel)
+                    if let s = note.source { WebSourceChip(source: s, compact: true) }
                     Spacer()
                     Text("\(note.words) word\(note.words == 1 ? "" : "s")")
                 }
@@ -284,6 +285,7 @@ private struct NoteEditor: View {
                     .foregroundStyle(Theme.ink).padding(.trailing, 8).frame(height: 28).contentShape(Rectangle())
                 }.buttonStyle(.press).pointer()
                 Spacer()
+                if let s = note.source { WebSourceChip(source: s).padding(.trailing, 4) }
                 Text("Edited \(note.updatedLabel)").font(Theme.sans(12)).foregroundStyle(Theme.muted).padding(.trailing, 8)
                 NoteTool(icon: preview ? "pencil" : "eye", help: preview ? "Edit Markdown (⌘E)" : "Preview Markdown (⌘E)") { preview.toggle() }
                     .keyboardShortcut("e", modifiers: .command)

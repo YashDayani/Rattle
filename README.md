@@ -139,6 +139,23 @@ Run the tests:
 swift test
 ```
 
+## Chrome extension
+
+The Rattle Chrome extension lives in [`extension/`](extension/) and is published on the
+[Chrome Web Store](https://chromewebstore.google.com/detail/rattle/macfbandfffgldjgfibcbnlpinagjggc)
+(id `macfbandfffgldjgfibcbnlpinagjggc`). It links to the app through Chrome native messaging; see
+[`docs/bridge-protocol.md`](docs/bridge-protocol.md).
+
+```bash
+cd extension
+pnpm install
+pnpm build        # loads unpacked from extension/dist as njfgkfbjjmofmcajbdkmkogdlanjjepo
+pnpm zip:store    # the store package: no manifest key, checked before zipping
+```
+
+The app trusts both ids. Store releases run from **Actions → Extension release** (see the comments at the top of
+[`.github/workflows/extension-release.yml`](.github/workflows/extension-release.yml)).
+
 ## Updates
 
 **Rattle → Check for Updates…** (also in the menu bar icon, and *Settings → General → Updates*) looks at this repository's latest GitHub release. Rattle also checks quietly each time it starts; switch that off in *Settings → General*. Nothing but the request to GitHub is sent. If a newer version exists you see its release notes and can **Install & restart**, **Skip this version** or open the release page.

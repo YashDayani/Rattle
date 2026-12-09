@@ -2,18 +2,23 @@ import SwiftUI
 
 /// Dark, softly blurred hero used for empty states (Snippets, Dictionary).
 struct HeroCard<Content: View>: View {
+    var padding: CGFloat = 42
+    /// The empty-state heroes keep their full height; banners pass 0 to fit their content.
+    var minHeight: CGFloat = 340
     @ViewBuilder var content: Content
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Color(red: 0.07, green: 0.08, blue: 0.10)
-            Circle().fill(Color(red: 0.16, green: 0.36, blue: 0.62)).frame(width: 340, height: 340).blur(radius: 70).offset(x: -90, y: -70)
-            Circle().fill(Color(red: 0.80, green: 0.45, blue: 0.20)).frame(width: 300, height: 300).blur(radius: 80).offset(x: 520, y: 40)
-            Circle().fill(Color(red: 0.34, green: 0.20, blue: 0.14)).frame(width: 260, height: 260).blur(radius: 70).offset(x: 260, y: 200)
-            Color.black.opacity(0.28)
-            content.padding(42)
-        }
-        .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xl))
+        content.padding(padding)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .background(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    Color(red: 0.07, green: 0.08, blue: 0.10)
+                    Circle().fill(Color(red: 0.16, green: 0.36, blue: 0.62)).frame(width: 340, height: 340).blur(radius: 70).offset(x: -90, y: -70)
+                    Circle().fill(Color(red: 0.80, green: 0.45, blue: 0.20)).frame(width: 300, height: 300).blur(radius: 80).offset(x: 520, y: 40)
+                    Circle().fill(Color(red: 0.34, green: 0.20, blue: 0.14)).frame(width: 260, height: 260).blur(radius: 70).offset(x: 260, y: 200)
+                    Color.black.opacity(0.28)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xl))
     }
 }
 

@@ -1,0 +1,1373 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Rattle for Mac's look (Sources/Rattle/Theme.swift), for the popup, options and
+ * side panel. Colour tokens come from @extension/shared (design/tokens.ts), which
+ * each page installs before its first render; this sheet only uses them.
+ *
+ * Figtree and EB Garamond are vendored at the extension root (see
+ * chrome-extension/public/fonts). Absolute URLs resolve against the extension
+ * origin, so one copy serves every page however deep it sits.
+ */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('/fonts/figtree-wght.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('/fonts/figtree-italic-wght.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  src: url('/fonts/eb-garamond-wght.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400 800;
+  src: url('/fonts/eb-garamond-italic-wght.ttf') format('truetype');
+}
+
+:root {
+  /* Older names some page rules still use; each follows the app token. */
+  --ink-900: var(--ink);
+  --ink-500: var(--muted);
+  --paper: var(--panel);
+  --border: var(--line);
+  --rule: 1px;
+  color: var(--ink);
+  background: var(--window);
+  font-family: var(--font-sans, 'Figtree', system-ui, sans-serif);
+  font-size: 15px;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app-container {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--window);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/*
+ * Inputs and dropdowns: 36px, 6px radius, panel fill, 1px line border, as the
+ * app's text fields and menus.
+ */
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  padding: 0 10px;
+  transition: border-color var(--motion-quick);
+}
+
+textarea {
+  padding: 8px 10px;
+  line-height: 1.45;
+}
+
+select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371716e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+@media (hover: hover) {
+  input:not([type='checkbox']):not([type='radio']):hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--switch-off);
+  }
+}
+
+button:not(:disabled),
+label:has(input:not(:disabled)) {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+a {
+  color: inherit;
+}
+
+.mono-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Icons ---------- */
+
+.r-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---------- Buttons: 34px, 8px radius, 13 semibold (PillButton) ---------- */
+
+.mono-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--button);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background var(--motion-quick),
+    transform var(--motion-quick),
+    opacity var(--motion-quick);
+}
+
+.mono-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mono-button--compact {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.mono-button--large {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+
+.mono-button--icon {
+  width: 34px;
+  padding: 0;
+}
+
+.mono-button--icon.mono-button--compact {
+  width: 28px;
+}
+
+.mono-button--primary {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.mono-button--quiet {
+  background: transparent;
+}
+
+.mono-button--danger {
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  .mono-button--secondary:hover:not(:disabled),
+  .mono-button--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--button) 88%, var(--ink));
+  }
+
+  .mono-button--quiet:hover:not(:disabled) {
+    background: var(--selected);
+  }
+
+  .mono-button--primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 86%, var(--panel));
+  }
+}
+
+.mono-inline-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--switch-off);
+  text-underline-offset: 3px;
+}
+
+/* ---------- Dialog (sheet) ---------- */
+
+.mono-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.2);
+}
+
+.mono-dialog[open] {
+  animation: r-pop var(--motion-standard);
+}
+
+.mono-dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.mono-dialog__body {
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+}
+
+.mono-dialog__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mono-dialog__description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.mono-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.mono-button--danger.mono-dialog__confirm {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+@keyframes r-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* ---------- Segmented control ---------- */
+
+.mono-segmented-control {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--button);
+}
+
+.mono-segmented-control__item {
+  min-width: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  transition:
+    background var(--motion-quick),
+    color var(--motion-quick);
+}
+
+.mono-segmented-control__item[aria-checked='true'] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+@media (hover: hover) {
+  .mono-segmented-control__item:not([aria-checked='true']):hover {
+    color: var(--ink);
+  }
+}
+
+.mono-segmented-control__label,
+.mono-segmented-control__description {
+  display: block;
+}
+
+.mono-segmented-control__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mono-segmented-control__description {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+/* ---------- Tabs: the app's sidebar items, laid out either way ---------- */
+
+.mono-tabs__list {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mono-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+.mono-tabs__tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background var(--motion-quick),
+    color var(--motion-quick);
+}
+
+.mono-tabs__tab[aria-selected='true'] {
+  background: var(--selected);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .mono-tabs__tab:not([aria-selected='true']):hover {
+    color: var(--ink);
+  }
+}
+
+.mono-tabs__tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.mono-tabs--vertical {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+}
+
+.mono-tabs--vertical .mono-tabs__list {
+  flex-direction: column;
+  overflow: visible;
+}
+
+.mono-tabs--vertical .mono-tabs__tab {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .mono-tabs--vertical .mono-tabs__tab:not([aria-selected='true']):hover {
+    background: color-mix(in srgb, var(--selected) 55%, transparent);
+  }
+}
+
+/* ---------- Switch: 42×25 capsule, ink when on ---------- */
+
+.mono-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.mono-switch__copy {
+  display: grid;
+  gap: 2px;
+}
+
+.mono-switch__label {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.mono-switch__description {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.mono-switch__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.mono-switch__track {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 42px;
+  height: 25px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  transition: background var(--motion-quick);
+}
+
+.mono-switch__thumb {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transition:
+    transform var(--motion-quick),
+    background var(--motion-quick);
+}
+
+.mono-switch__input:checked + .mono-switch__track {
+  background: var(--ink);
+}
+
+.mono-switch__input:checked + .mono-switch__track .mono-switch__thumb {
+  transform: translateX(17px);
+  background: var(--page);
+}
+
+.mono-switch__input:focus-visible + .mono-switch__track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mono-switch__input:disabled + .mono-switch__track {
+  opacity: 0.45;
+}
+
+/* ---------- Status: dot + words ---------- */
+
+.mono-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mono-status::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--switch-off);
+  content: '';
+  flex-shrink: 0;
+}
+
+.mono-status--active::before {
+  background: var(--success);
+}
+
+.mono-status--warn {
+  color: var(--warn);
+}
+
+.mono-status--warn::before {
+  background: var(--warn);
+}
+
+.mono-status--pending::before {
+  background: var(--muted);
+  animation: r-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes r-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- Chips: "Built-in" style ---------- */
+
+.r-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--button);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.r-chip--muted {
+  color: var(--muted);
+}
+
+.r-chip--warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: color-mix(in srgb, var(--warn) 75%, var(--ink));
+}
+
+.r-chip--success {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: color-mix(in srgb, var(--success) 50%, var(--ink));
+}
+
+/* The link chip in the popup and side panel headers. */
+.r-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--button);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background var(--motion-quick);
+}
+
+.r-link-chip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .r-link-chip:hover {
+    background: color-mix(in srgb, var(--button) 88%, var(--ink));
+  }
+}
+
+.r-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--switch-off);
+  flex-shrink: 0;
+}
+
+.r-dot--linked {
+  background: var(--success);
+}
+
+.r-dot--connecting {
+  background: var(--muted);
+  animation: r-blink 1.2s ease-in-out infinite;
+}
+
+.r-dot--record {
+  width: 9px;
+  height: 9px;
+  background: var(--record);
+  animation: r-blink 1.6s ease-in-out infinite;
+}
+
+/* ---------- Cards and rows (Card + SettingRow) ---------- */
+
+.r-card {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.r-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.r-row + .r-row::before {
+  position: absolute;
+  top: 0;
+  right: 20px;
+  left: 20px;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+/* Rows sit on --card, the same colour as --line in light mode: darken the rule there. */
+.r-card .r-row + .r-row::before {
+  background: color-mix(in srgb, var(--line) 70%, var(--switch-off));
+}
+
+.r-row__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.r-row__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.r-row__detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.r-row__trailing {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- Headings ---------- */
+
+.r-page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.r-page-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.r-serif-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: -1.1px;
+  line-height: 1.1;
+}
+
+.r-section-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+}
+
+/* ---------- Empty state ---------- */
+
+.r-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.r-empty__glyph {
+  margin-bottom: 6px;
+  color: var(--switch-off);
+}
+
+.r-empty__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.6px;
+}
+
+.r-empty__hint {
+  max-width: 300px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---------- Flow Bar pill, as drawn in extension pages ---------- */
+
+.r-flow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--flow-edge);
+  border-radius: 999px;
+  background: var(--flow-fill);
+  color: var(--flow-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.r-flow--rest {
+  width: 40px;
+  height: 8px;
+  padding: 0;
+  border-color: rgb(255 255 255 / 0.5);
+  background: rgb(0 0 0 / 0.5);
+}
+
+.r-flow__wave {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 20px;
+}
+
+.r-flow__wave i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 999px;
+  background: #ffffff;
+  animation: r-wave 1.2s ease-in-out infinite;
+}
+
+.r-flow__wave i:nth-child(2n) {
+  animation-delay: -0.4s;
+}
+
+.r-flow__wave i:nth-child(3n) {
+  animation-delay: -0.8s;
+}
+
+.r-flow__dots {
+  display: flex;
+  gap: 5px;
+}
+
+.r-flow__dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.35;
+  animation: r-dot 0.9s steps(1, end) infinite;
+}
+
+.r-flow__dots i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.r-flow__dots i:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes r-wave {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 15px;
+  }
+}
+
+@keyframes r-dot {
+  0% {
+    opacity: 1;
+  }
+  33.3% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Kbd ---------- */
+
+.rattle-kbd,
+.r-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Loading ---------- */
+
+.mono-loading-spinner {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+
+.mono-loading-spinner__ring {
+  width: var(--spinner-size, 36px);
+  height: var(--spinner-size, 36px);
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: mono-spin 650ms linear infinite;
+}
+
+@keyframes mono-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Transcript list (side panel History, options History) ---------- */
+
+.mono-transcripts {
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--page);
+}
+
+.mono-transcript {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+  transition: background var(--motion-quick);
+}
+
+.mono-transcript + .mono-transcript::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+@media (hover: hover) {
+  .mono-transcript:hover {
+    background: color-mix(in srgb, var(--card) 60%, var(--page));
+  }
+}
+
+.mono-transcript__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-transcript__meta span + span::before {
+  margin-right: 6px;
+  color: var(--switch-off);
+  content: '·';
+}
+
+.mono-transcript__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.mono-transcript__text mark {
+  padding: 0 0.1em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--ink);
+}
+
+.mono-transcript__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* ---------- Rattle for Mac banner (the Mac app's Home banner) ---------- */
+
+.r-promo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow: hidden;
+  padding: 14px 14px 14px 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--promo-base);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+/* Warm paper lit by sky, rose and peach glows: the Mac banner, light and dark. */
+.r-promo__glow {
+  position: absolute;
+  /* Past the edges, so the blur doesn't fade the border; the card clips it. */
+  inset: -30px;
+  z-index: -1;
+  background:
+    radial-gradient(320px 160px at 70px 30px, var(--promo-cool), transparent 70%),
+    radial-gradient(300px 140px at 55% calc(100% - 10px), var(--promo-rose), transparent 70%),
+    radial-gradient(360px 180px at calc(100% - 90px) 50%, var(--promo-warm), transparent 70%);
+  filter: blur(18px);
+}
+
+.r-promo__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.r-promo__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.r-promo__title em {
+  font-style: italic;
+}
+
+.r-promo__body {
+  margin: 0;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.r-promo__button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--on-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-quick),
+    transform var(--motion-quick);
+}
+
+.r-promo__button:hover {
+  background: color-mix(in srgb, var(--ink) 88%, var(--promo-base));
+}
+
+.r-promo__button:active {
+  transform: scale(0.97);
+}
+
+.r-promo__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.r-promo__button:focus-visible,
+.r-promo__close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.r-promo__close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: color-mix(in srgb, var(--ink) 65%, transparent);
+  cursor: pointer;
+  transition: background var(--motion-quick);
+}
+
+.r-promo__close:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+}
+
+/* Side panel: text on top, button under it, X in the corner. */
+.r-promo--compact {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.r-promo--compact .r-promo__text {
+  flex-basis: calc(100% - 34px);
+}
+
+.r-promo--compact .r-promo__title {
+  font-size: 19px;
+}
+
+.r-promo--compact .r-promo__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+/* ---------- History (same layout as the Mac app's Home history) ---------- */
+
+.mono-history {
+  display: grid;
+  align-content: start;
+}
+
+.mono-history__heading {
+  margin: 0;
+  padding: 16px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+}
+
+.mono-history__day:first-child .mono-history__heading {
+  padding-top: 4px;
+}
+
+.mono-history__card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--page);
+}
+
+.mono-history-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  column-gap: 32px;
+  align-items: start;
+  padding: 16px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+  transition: background var(--motion-quick);
+}
+
+.mono-history-row + .mono-history-row {
+  border-top: 1px solid var(--line);
+}
+
+.mono-history-row__time {
+  padding-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mono-history-row__body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mono-history-row__text {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.mono-history-row__text mark {
+  padding: 0 0.1em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--ink);
+}
+
+.mono-history-row__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mono-history-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--button);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row's actions sit in its top-right corner and appear on hover or keyboard focus, like the Mac app. */
+.mono-history-row__actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--page);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 10%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-quick);
+}
+
+.mono-history-row:hover .mono-history-row__actions,
+.mono-history-row:focus-within .mono-history-row__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .mono-history-row:hover {
+    background: color-mix(in srgb, var(--card) 60%, var(--page));
+  }
+}
+
+/* Touch screens have no hover: keep the actions visible. */
+@media (hover: none) {
+  .mono-history-row__actions {
+    position: static;
+    grid-column: 2;
+    justify-self: end;
+    opacity: 1;
+    pointer-events: auto;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+.mono-history-row__action {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background var(--motion-quick),
+    color var(--motion-quick),
+    transform var(--motion-quick);
+}
+
+.mono-history-row__action:hover {
+  background: var(--button);
+  color: var(--ink);
+}
+
+.mono-history-row__action--danger:hover {
+  color: var(--danger);
+}
+
+.mono-history-row__action:active {
+  transform: scale(0.94);
+}
+
+.mono-history-row__action:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.mono-transcripts__empty {
+  margin: 0;
+  padding: 36px 16px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- App mark and page frames ---------- */
+
+.r-app-mark {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/*
+ * Popup and side panel: the header sits on the window colour like the app's
+ * sidebar, the content on the page colour like its content pane.
+ */
+.r-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 100vh;
+  padding: 10px;
+}
+
+.r-shell__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 4px 2px 6px;
+}
+
+.r-shell__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.r-shell__spacer {
+  flex: 1;
+}
+
+.r-shell__content {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--page);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+}

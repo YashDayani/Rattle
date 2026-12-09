@@ -21,7 +21,7 @@ def git(*args):
 prev = sys.argv[2] if len(sys.argv) > 2 else ""
 if not prev:
     try:
-        prev = git("describe", "--tags", "--abbrev=0", f"{tag}^").strip()
+        prev = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", f"{tag}^").strip()
     except subprocess.CalledProcessError:
         prev = ""
 

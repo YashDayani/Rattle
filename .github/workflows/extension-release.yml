@@ -89,8 +89,9 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm copy-env
-          pnpm test
+          # Build first: the tests import the workspace packages from their built output, as in CI.
           pnpm zip:store
+          pnpm test
           cp dist-zip/*.zip "$RUNNER_TEMP/rattle-chrome-$VERSION.zip"
           cd "$RUNNER_TEMP" && sha256sum "rattle-chrome-$VERSION.zip" | tee SHA256SUMS
 

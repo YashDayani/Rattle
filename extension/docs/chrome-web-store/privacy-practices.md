@@ -43,6 +43,24 @@ When the user starts dictation with the keyboard shortcut or from the toolbar po
 Rattle's dictation history opens in Chrome's side panel, so the user can search, copy, pin, re-insert or delete past transcripts while staying on the page they are writing in.
 ```
 
+### contextMenus
+
+```text
+Adds two items to the right-click menu: "Save selection to Rattle", which saves the highlighted text as a note in the user's Rattle library, and "Summarize this page into a Rattle note". They only do something when the user clicks one. The extension does not read or change any other menu.
+```
+
+### favicon
+
+```text
+Shows the current site's icon next to dictations in Rattle's interface (the history list and the Flow Bar in the linked Rattle for Mac app), so users can see where they dictated. The icon comes from Chrome's local favicon cache through the _favicon endpoint. Nothing is fetched from the website, no cookies are sent, and no website access is needed.
+```
+
+### nativeMessaging
+
+```text
+Connects the extension to Rattle for Mac, the user's own desktop app, through its native messaging host (com.rattle.bridge), when the user chooses to link the two. Once linked, dictation, meeting recording, notes and history sync go through the app on the same computer, over a local connection; nothing passes through a server. This is an optional permission: Chrome only asks for it when the user clicks "Link" and approves it, and the extension works fully without it.
+```
+
 ### Host permission
 
 ```text

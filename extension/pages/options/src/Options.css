@@ -69,6 +69,12 @@
   overflow: visible;
 }
 
+.r-options__managed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .r-options__card-note {
   margin: 0;
   padding: 0 20px 16px;

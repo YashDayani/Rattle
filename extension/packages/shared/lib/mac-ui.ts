@@ -1,4 +1,5 @@
 import type { DictationState, MacStatus } from './bridge-protocol.js';
+import type { Settings } from './domain.js';
 
 type LinkTone = 'linked' | 'connecting' | 'off';
 
@@ -13,6 +14,15 @@ interface LinkChip {
 /** Whether the extension is talking to the app right now. */
 const isLinked = (status: MacStatus | null | undefined): boolean =>
   Boolean(status?.enabled && status.permitted && status.state === 'connected');
+
+/**
+ * Rattle for Mac does the dictating started in Chrome (linked, and "Use Rattle for Mac" on), so the app's speech,
+ * cleanup, style and dictionary settings apply and the browser's own copies are set aside.
+ */
+const macOwnsDictation = (
+  settings: Pick<Settings, 'mac'> | null | undefined,
+  status: MacStatus | null | undefined,
+): boolean => Boolean(settings?.mac.enabled && settings.mac.useMacApp && isLinked(status));
 
 /** The link-status chip in the popup and side panel headers. */
 const linkChip = (status: MacStatus | null | undefined): LinkChip => {
@@ -104,5 +114,5 @@ const featureState = (feature: FeatureId, input: FeatureInputs): FeatureState =>
   return 'active';
 };
 
-export { FEATURE_STATE_LABELS, featureState, formatElapsed, isLinked, linkChip, macDictationCopy };
+export { FEATURE_STATE_LABELS, featureState, formatElapsed, isLinked, linkChip, macDictationCopy, macOwnsDictation };
 export type { FeatureId, FeatureInputs, FeatureState, LinkChip, LinkTone };

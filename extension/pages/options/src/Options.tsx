@@ -1,7 +1,14 @@
 import '@src/Options.css';
 import { MacTab } from './MacTab';
 import ShortcutsEditor from './ShortcutsEditor';
-import { sendMessage, useHistorySearch, useMacPromo, useMacStatus } from '@extension/shared';
+import {
+  macOwnsDictation,
+  macRequest,
+  sendMessage,
+  useHistorySearch,
+  useMacPromo,
+  useMacStatus,
+} from '@extension/shared';
 import { getApiKeyStorage } from '@extension/storage';
 import {
   AppMark,
@@ -19,7 +26,14 @@ import {
   useConfirm,
 } from '@extension/ui';
 import { useEffect, useState } from 'react';
-import type { ApiKeyState, IconName, Settings, SettingsPatch, ShortcutConfig } from '@extension/shared';
+import type {
+  ApiKeyState,
+  IconName,
+  MacSettingsTarget,
+  Settings,
+  SettingsPatch,
+  ShortcutConfig,
+} from '@extension/shared';
 import type { ReactNode } from 'react';
 
 const WEBSITE_ORIGINS = ['http://*/*', 'https://*/*'];
@@ -83,6 +97,7 @@ const Options = () => {
   const promo = useMacPromo(mac.status);
   const [macBusy, setMacBusy] = useState(false);
   const [macMessage, setMacMessage] = useState('');
+  const [openMessage, setOpenMessage] = useState('');
   const confirmation = useConfirm();
 
   const reload = async () => {
@@ -124,6 +139,17 @@ const Options = () => {
     const next = await sendMessage({ t: 'SETTINGS_UPDATE', patch });
     setSettings(next);
     document.documentElement.dataset.theme = next.ui.theme;
+  };
+
+  const openInMac = async (target: MacSettingsTarget) => {
+    setOpenMessage('');
+    const reply = await macRequest('app.open', { target });
+    if (!reply.ok)
+      setOpenMessage(
+        reply.code === 'unknown_type'
+          ? 'Update Rattle for Mac to open its settings from here.'
+          : 'Rattle for Mac didn’t open. Open it from the menu bar.',
+      );
   };
 
   const validateKey = async () => {
@@ -267,10 +293,17 @@ const Options = () => {
       />
     ) : null;
 
+  // While the app does the dictating, its model, language, cleanup, styles and dictionary apply, not these.
+  const macOwns = macOwnsDictation(settings, mac.status);
+
   const connectionPanel = (
     <Card className="r-options__card">
       <Row
-        detail="Stays in this browser’s local storage. Only used when Chrome does the dictating."
+        detail={
+          macOwns
+            ? 'Not used while Rattle for Mac does your dictation. Kept for when the app isn’t connected.'
+            : 'Stays in this browser’s local storage. Only used when Chrome does the dictating.'
+        }
         title="Groq API key"
         trailing={
           <span className={keyState?.status === 'valid' ? 'mono-status mono-status--active' : 'mono-status'}>
@@ -348,7 +381,27 @@ const Options = () => {
     />
   ) : null;
 
-  const dictationPanel = (
+  const managedPanel = (
+    <Card className="r-options__card">
+      <Row
+        detail="Rattle for Mac is doing your dictation in Chrome, so its speech model, language, cleanup, styles and dictionary apply. These browser settings come back whenever the app isn’t connected."
+        title="Managed in Rattle for Mac"
+        trailing={<span className="mono-status mono-status--active">Linked</span>}
+      />
+      <div className="r-row r-options__managed-actions">
+        <MonoButton onClick={() => void openInMac('dictation')} tone="primary">
+          Open dictation settings
+        </MonoButton>
+        <MonoButton onClick={() => void openInMac('style')}>Style</MonoButton>
+        <MonoButton onClick={() => void openInMac('dictionary')}>Dictionary</MonoButton>
+      </div>
+      {openMessage ? <p className="r-options__card-note">{openMessage}</p> : null}
+    </Card>
+  );
+
+  const dictationPanel = macOwns ? (
+    managedPanel
+  ) : (
     <>
       <Card className="r-options__card">
         <Row detail="Speed suits everyday English; Accuracy copes with noise, accents and jargon." title="Model" />

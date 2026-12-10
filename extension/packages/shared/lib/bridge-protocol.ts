@@ -147,6 +147,9 @@ export interface PersonBrief {
 }
 
 /** Request params and result for every request type, keyed by `type`. */
+/** Pages of Rattle for Mac the extension can open: dictation settings, speech model, Style, Dictionary. */
+export type MacSettingsTarget = 'dictation' | 'model' | 'style' | 'dictionary';
+
 export interface BridgeRequestMap {
   hello: {
     params: { extensionVersion: string };
@@ -177,6 +180,8 @@ export interface BridgeRequestMap {
     result: { meetingId: string; subject: string; body: string };
   };
   'activity.list': { params: { limit?: number }; result: { entries: ActivityEntry[] } };
+  /** Brings the app forward on one of its settings pages. Apps older than 0.6.2's partner answer `unknown_type`. */
+  'app.open': { params: { target: MacSettingsTarget }; result: Record<string, never> };
   'history.push': {
     params: { records: HistorySyncRecord[]; deleted: HistoryTombstone[] };
     result: { accepted: number; deleted: number; rev: number };

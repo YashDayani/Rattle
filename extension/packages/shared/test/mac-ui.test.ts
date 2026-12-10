@@ -3,6 +3,7 @@ import {
   FEATURE_STATE_LABELS,
   featureState,
   formatElapsed,
+  macOwnsDictation,
   isLinked,
   linkChip,
   macDictationCopy,
@@ -92,5 +93,21 @@ describe('style labels', () => {
     expect(styleLabel('personal')).toBe('Personal style');
     expect(styleLabel('other')).toBeUndefined();
     expect(styleLabel(undefined)).toBeUndefined();
+  });
+});
+
+describe('macOwnsDictation', () => {
+  const linked = { state: 'connected', enabled: true, permitted: true } as const;
+  const settings = (useMacApp: boolean, enabled = true) => ({
+    mac: { enabled, useMacApp, offerMeetingRecording: true },
+  });
+
+  it('hands the text settings to the app only while it is linked and preferred', () => {
+    expect(macOwnsDictation(settings(true), linked)).toBe(true);
+    expect(macOwnsDictation(settings(false), linked)).toBe(false);
+    expect(macOwnsDictation(settings(true, false), linked)).toBe(false);
+    expect(macOwnsDictation(settings(true), { ...linked, state: 'disconnected' })).toBe(false);
+    expect(macOwnsDictation(settings(true), null)).toBe(false);
+    expect(macOwnsDictation(null, linked)).toBe(false);
   });
 });

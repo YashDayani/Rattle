@@ -222,8 +222,25 @@ final class BridgeRouter {
         case "activity.list":
             let limit = (m["limit"] as? NSNumber)?.intValue ?? 50
             return ["entries": BridgeActivity.shared.recent(limit).map(\.json)]
+        case "app.open":
+            Self.open(target: m["target"] as? String)
+            return [:]
         default:
             throw BridgeError(code: "unknown_type", message: "Unknown request \(type).")
+        }
+    }
+
+    /// Brings Rattle forward on the page the extension asked for. While linked, the app owns how dictation sounds and
+    /// reads, so the extension's settings page sends people here instead of keeping its own copies of these settings.
+    static func open(target: String?) {
+        (NSApp.delegate as? AppDelegate)?.showHub()
+        NSApp.activate(ignoringOtherApps: true)
+        let router = Router.shared
+        switch target {
+        case "dictionary": router.showSettings = false; router.page = .dictionary
+        case "style": router.showSettings = false; router.page = .style
+        case "model": router.openSettings(.model)
+        default: router.openSettings(.general)
         }
     }
 

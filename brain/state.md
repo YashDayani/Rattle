@@ -1,7 +1,7 @@
 # state
 
 ## Now
-- Released 2026-12-09: Mac v1.3.0 (GitHub release, latest) from PR #13; extension 0.6.0 zip given to the user to upload by hand (store review status unconfirmed).
+- Released 2026-12-09: Mac v1.3.0 (GitHub release, latest) from PR #13; extension 0.6.0 submitted to the store by hand (in review). 0.6.1 (page pill hides while the Mac app dictates) is on PR #24; upload it once 0.6.0 is approved.
 - Store id macfbandfffgldjgfibcbnlpinagjggc wired in Bridge.swift, CI and extension-release.yml.
 
 ## Next

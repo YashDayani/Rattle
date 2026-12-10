@@ -235,6 +235,7 @@ final class DictationController: ObservableObject {
                 let usedPage = contextNote != nil && (settings.autoTransformID != nil || mode == .command)
                 let web = browser.map { WebSource(url: $0.url, title: $0.title, site: $0.site, field: $0.field?.label, style: category.rawValue, usedContext: usedPage) }
                 if let browser, !practiceRun {
+                    SiteIcons.shared.remember(browser.icon, for: browser.url)
                     let words = text.split { $0.isWhitespace }.count
                     var bits = ["\(category.shortTitle) style", "\(words) word\(words == 1 ? "" : "s")"]
                     if usedPage { bits.append("used the page for context") }

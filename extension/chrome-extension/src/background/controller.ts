@@ -5,6 +5,7 @@ import { MessageRouter } from './router.js';
 import { DictationSession } from './session.js';
 import { cleanup, GroqApiError, validateKey } from '@extension/groq';
 import { createTranscriptRepository, createUlid } from '@extension/history';
+import { STYLE_GUIDES, styleForHost } from '@extension/shared';
 import { getApiKeyStorage, getSettingsStorage } from '@extension/storage';
 import type { MacLink } from './mac-link.js';
 import type { TranscriptRepository } from '@extension/history';
@@ -390,6 +391,7 @@ class DictationController {
           apiKey: apiKey.key,
           model: settings.cleanup.model,
           customInstruction: settings.cleanup.customInstruction,
+          styleGuide: STYLE_GUIDES[styleForHost(hostnameFrom(this.#activeTabUrl))],
         });
       } catch (error) {
         console.warn('Rattle cleanup skipped', error);

@@ -415,7 +415,7 @@ struct StylePage: View {
     @ObservedObject var store = AppStore.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            PageHeader(title: "Style", subtitle: "Choose how Rattle formats your dictations in different apps.") { EmptyView() }
+            PageHeader(title: "Style", subtitle: "Capitals and punctuation for each kind of app. With AI set up, Rattle also lays the text out to fit: emails as emails, chat kept short.") { EmptyView() }
             ScrollView { VStack(spacing: 28) {
             Card {
                 ForEach(Array(StyleCategory.allCases.enumerated()), id: \.element) { i, c in
@@ -426,6 +426,13 @@ struct StylePage: View {
                 }
             }
             Card {
+                SettingRow(title: "Shape each style with AI",
+                           detail: store.settings.aiConfigured
+                               ? "Emails get a greeting and paragraphs, work and personal messages stay short. Your words are kept; Other is left as dictated."
+                               : "Set up an AI model in Settings → AI to use this. Until then, styles only change capitals and punctuation.") {
+                    Toggle("", isOn: $store.settings.styleWithAI).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+                        .disabled(!store.settings.aiConfigured)
+                }
                 SettingRow(title: "Auto cleanup", detail: store.settings.cleanup.detail, last: true) {
                     Dropdown(selection: $store.settings.cleanup, options: CleanupLevel.allCases.map { ($0, $0.title) }, width: 160)
                 }

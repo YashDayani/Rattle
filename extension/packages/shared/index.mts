@@ -4,6 +4,7 @@ export * from './lib/utils/index.js';
 export * from './lib/domain.js';
 export * from './lib/messages.js';
 export * from './lib/shortcut.js';
+export * from './lib/style.js';
 export * from './lib/bridge-protocol.js';
 export * from './lib/gmail.js';
 export * from './const.js';

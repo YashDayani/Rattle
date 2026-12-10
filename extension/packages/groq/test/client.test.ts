@@ -51,6 +51,26 @@ describe('Groq client', () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ temperature: 0.2, model: 'llama-3.1-8b-instant' });
   });
 
+  it('puts the site style before the user’s own instruction in the cleanup prompt', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'Hi Sam,' } }] }), { status: 200 }),
+      );
+
+    await cleanup({
+      text: 'hi sam',
+      apiKey: 'gsk_test',
+      fetchFn,
+      styleGuide: 'Style: this is an email.',
+      customInstruction: 'Keep British spelling.',
+    });
+    const [, init] = fetchFn.mock.calls[0] as [string, RequestInit];
+    const system = JSON.parse(String(init.body)).messages[0].content as string;
+    expect(system.indexOf('Style: this is an email.')).toBeGreaterThan(-1);
+    expect(system.indexOf('Style: this is an email.')).toBeLessThan(system.indexOf('Keep British spelling.'));
+  });
+
   it('reports an invalid key without swallowing other validation failures', async () => {
     const invalidFetch = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
     await expect(validateKey('bad', invalidFetch)).resolves.toBe(false);

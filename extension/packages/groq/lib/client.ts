@@ -25,6 +25,8 @@ interface CleanupArgs {
   apiKey: string;
   model?: string;
   customInstruction?: string | null;
+  /** How the text should read where it is going (an email, a chat), from `STYLE_GUIDES`. */
+  styleGuide?: string | null;
   signal?: AbortSignal;
   fetchFn?: GroqFetch;
 }
@@ -136,6 +138,7 @@ export const cleanup = async (args: CleanupArgs): Promise<string> => {
     "Return only the corrected dictated text. Preserve meaning and the speaker's wording.",
     'Remove fillers and false starts, add punctuation and paragraph breaks when useful.',
     'Do not add a preamble, explanation, quotation marks, or new information.',
+    args.styleGuide?.trim(),
     args.customInstruction?.trim(),
   ]
     .filter(Boolean)

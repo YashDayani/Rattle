@@ -223,10 +223,17 @@ final class DictationController: ObservableObject {
                     let r = TextProcessor.processDetailed(raw: raw, settings: settings, dictionary: dict, snippets: snips, category: category)
                     text = r.text; corrected = r.corrected; dictFixes = r.dictFixes
                     guard !text.isEmpty else { phase = .idle; return }
+                    // The Style's guide joins the page context, so one AI call both transforms and shapes the text.
+                    let guide = r.snippet || !settings.styleWithAI ? nil : category.aiGuide
+                    let aiContext = [contextNote, guide].compactMap { $0 }.joined(separator: "\n\n")
                     if let t = store.transform(id: settings.autoTransformID) {
                         // Never lose a dictation because the AI server is slow or offline.
-                        if let out = try? await Transforms.run(t, on: text, settings: settings, context: contextNote, timeout: 12), !out.isEmpty { text = out }
+                        if let out = try? await Transforms.run(t, on: text, settings: settings, context: aiContext.isEmpty ? nil : aiContext, timeout: 12), !out.isEmpty { text = out }
+                    } else if let guide, settings.aiConfigured {
+                        if let out = try? await Transforms.style(text, guide: guide, settings: settings, context: contextNote, timeout: 10), !out.isEmpty { text = out }
                     }
+                    // The AI writes in sentence case; put the Style's capitals and punctuation back on top.
+                    if guide != nil { text = TextProcessor.applyTone(text, settings.tones[category.rawValue] ?? .formal) }
                 }
                 guard !text.isEmpty else { phase = .idle; return }
                 frontApp?.activate()

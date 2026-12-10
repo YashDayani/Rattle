@@ -124,6 +124,57 @@ describe('MacLink meeting prompt ownership', () => {
   });
 });
 
+describe('MacLink vocabulary merge', () => {
+  const withStorage = (vocabulary: string[], sentBefore?: string[]) => {
+    const harness = setup();
+    const data: Record<string, unknown> = sentBefore ? { 'rattle.vocabularySentToMac': sentBefore } : {};
+    Object.assign(harness.chromeApi, {
+      storage: {
+        local: {
+          get: vi.fn(async (key: string) => ({ [key]: data[key] })),
+          set: vi.fn(async (items: Record<string, unknown>) => void Object.assign(data, items)),
+        },
+      },
+    });
+    harness.link = new MacLink({
+      bridge: harness.bridge as never,
+      chromeApi: harness.chromeApi as unknown as typeof chrome,
+      settingsStorage: {
+        get: vi.fn().mockResolvedValue({ ...DEFAULT_SETTINGS, vocabulary }),
+        update: vi.fn(),
+        replace: vi.fn(),
+      },
+      targetFrame: () => null,
+      activityStorage: harness.activityStorage,
+      now: () => 1_700_000_000_000,
+      favicons: null,
+    });
+    harness.bridge.request.mockImplementation(async (type: string) =>
+      type === 'dictionary.merge' ? { added: 1 } : {},
+    );
+    return { ...harness, data };
+  };
+  const merges = (bridge: ReturnType<typeof makeBridge>) =>
+    bridge.request.mock.calls.filter(([type]) => type === 'dictionary.merge').map(([, params]) => params);
+
+  it('sends only words never sent before, and remembers them once the app took them', async () => {
+    const h = withStorage(['Groq', 'pnpm', ' '], ['groq']);
+    await h.link.mergeVocabulary();
+    expect(merges(h.bridge)).toEqual([{ words: ['pnpm'] }]);
+    expect(h.data['rattle.vocabularySentToMac']).toEqual(['groq', 'pnpm']);
+
+    await h.link.mergeVocabulary();
+    expect(merges(h.bridge)).toHaveLength(1);
+  });
+
+  it('keeps the words for next time when the app could not take them', async () => {
+    const h = withStorage(['pnpm']);
+    h.bridge.request.mockRejectedValue(new BridgeError('Unknown request', 'unknown_type'));
+    await h.link.mergeVocabulary();
+    expect(h.data['rattle.vocabularySentToMac']).toBeUndefined();
+  });
+});
+
 describe('MacLink dictation routing', () => {
   it('takes dictation only when connected and preferred', async () => {
     expect(await setup().link.shouldHandleDictation()).toBe(true);

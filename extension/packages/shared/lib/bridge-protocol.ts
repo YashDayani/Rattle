@@ -78,14 +78,7 @@ export const STYLE_CATEGORIES: readonly StyleCategory[] = ['email', 'work', 'per
 
 /** What the app did for the browser, in words for the user. */
 export type ActivityFeature =
-  | 'connection'
-  | 'dictation'
-  | 'meeting'
-  | 'note'
-  | 'summary'
-  | 'ask'
-  | 'brief'
-  | 'followup';
+  'connection' | 'dictation' | 'meeting' | 'note' | 'summary' | 'ask' | 'brief' | 'followup';
 
 export const ACTIVITY_FEATURES: readonly ActivityFeature[] = [
   'connection',
@@ -222,13 +215,7 @@ export const bridgeTimeoutFor = (type: BridgeRequestType): number =>
 
 /** Error codes the app sends. */
 export type BridgeAppErrorCode =
-  | 'bad_request'
-  | 'unknown_type'
-  | 'app_unavailable'
-  | 'not_recording'
-  | 'already_recording'
-  | 'no_ai'
-  | 'failed';
+  'bad_request' | 'unknown_type' | 'app_unavailable' | 'not_recording' | 'already_recording' | 'no_ai' | 'failed';
 
 /** Codes the extension raises itself; never sent by the app. */
 export type BridgeLocalErrorCode = 'timeout' | 'disconnected' | 'not_connected';
@@ -236,8 +223,7 @@ export type BridgeLocalErrorCode = 'timeout' | 'disconnected' | 'not_connected';
 export type BridgeErrorCode = BridgeAppErrorCode | BridgeLocalErrorCode;
 
 export type BridgeReply =
-  | { id: string; ok: true; result: unknown }
-  | { id: string; ok: false; error: string; code?: BridgeAppErrorCode };
+  { id: string; ok: true; result: unknown } | { id: string; ok: false; error: string; code?: BridgeAppErrorCode };
 
 export type BridgeEvent =
   | { event: 'context.request' }

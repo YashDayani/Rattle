@@ -14,6 +14,7 @@ Branch of [[home]]. One line per note; follow the wikilink.
 - [[ref-call-detection]] - Mac offers to record a call when another app holds the mic for 5s; Core Audio process list, no permission needed.
 - [[ref-cross-promo]] - Cross-promotion banners: app promotes the extension, extension promotes the app; hidden for good once linked or closed.
 - [[ref-history-sync]] - Two-way dictation history sync app <-> extension: pending queue, rev cursor, id match, tombstones, LWW.
+- [[ref-linked-settings-ownership]] - When the extension is linked, the Mac app owns text settings and browser call prompts; styles shape text with AI.
 
 ## Delivery
 

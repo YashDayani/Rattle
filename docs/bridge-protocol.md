@@ -46,6 +46,7 @@ Error codes: `bad_request`, `unknown_type`, `app_unavailable`, `not_recording`, 
 | `people.brief` | `names: string[]` | `{ people: { name, meetings: { id, title, date, snippet }[] }[], brief?: string }` |
 | `followup.draft` | `meetingId?: string` (default: latest meeting) | `{ meetingId, subject, body }` |
 | `activity.list` | `limit?: number` (default 50, max 200) | `{ entries: ActivityEntry[] }`, newest first |
+| `app.open` | `target: "dictation"\|"model"\|"style"\|"dictionary"` | `{}`. Brings the app forward on that page; the extension's settings link here while the app owns dictation |
 | `history.push` | `records: HistorySyncRecord[]` (≤ 300), `deleted: { id, at }[]` | `{ accepted, deleted, rev }` |
 | `history.pull` | `since: number` (a `rev`, 0 for everything), `limit?: number` (≤ 300) | `{ records: HistorySyncRecord[], deleted: { id, at }[], next: number, more: boolean, rev: number }` |
 

@@ -40,8 +40,7 @@ describe('startContentRuntime', () => {
       addEventListener: vi.fn(),
     } as unknown as Document;
     let listener:
-      | ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean | void)
-      | undefined;
+      ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean | void) | undefined;
     const runtime = {
       onMessage: {
         addListener: vi.fn(callback => {
@@ -82,8 +81,7 @@ describe('startContentRuntime', () => {
       addEventListener: vi.fn(),
     } as unknown as Document;
     let listener:
-      | ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean | void)
-      | undefined;
+      ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean | void) | undefined;
     const runtime = {
       onMessage: {
         addListener: vi.fn(callback => {

@@ -176,9 +176,7 @@ const macRequest = async <K extends BridgeRequestType>(
   runtime: MessageRuntime = globalThis.chrome.runtime,
 ): Promise<MacReply<BridgeResult<K>>> => {
   const reply = (await runtime.sendMessage({ t: 'MAC_REQUEST', request: { type, params } })) as
-    | MacReply<BridgeResult<K>>
-    | { error: string }
-    | undefined;
+    MacReply<BridgeResult<K>> | { error: string } | undefined;
   if (reply && 'ok' in reply) return reply;
   return {
     ok: false,

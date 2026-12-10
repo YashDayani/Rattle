@@ -15,9 +15,9 @@
     "@extension/dev-utils": "workspace:*",
     "@extension/shared": "workspace:*",
     "@extension/tsconfig": "workspace:*",
-    "@inquirer/prompts": "^7.5.1",
-    "@types/yargs": "^17.0.33",
-    "tsx": "^4.19.4",
-    "yargs": "^17.7.2"
+    "@inquirer/prompts": "^7.10.1",
+    "@types/yargs": "^17.0.35",
+    "tsx": "^4.23.15",
+    "yargs": "^17.7.3"
   }
 }

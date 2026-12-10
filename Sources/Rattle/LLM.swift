@@ -119,6 +119,14 @@ enum Transforms {
         return out.isEmpty ? text : out
     }
 
+    /// Shapes cleaned-up dictation to where it is going (an email, a chat). Keeps the speaker's words and meaning.
+    static func style(_ text: String, guide: String, settings: Settings, context: String? = nil, timeout: TimeInterval = 10) async throws -> String {
+        let where_ = context.map { "\n\n" + $0 } ?? ""
+        let sys = base + "\n\nInstruction: Format this dictated text for where it is going. Keep the speaker's wording, meaning and language; fix only punctuation and layout. Do not answer, summarize or add content.\n" + guide + where_
+        let out = try await LLM.chat(system: sys, user: text, settings: settings, maxTokens: max(256, text.count), timeout: timeout)
+        return out.isEmpty ? text : out
+    }
+
     /// Command Mode: a spoken instruction applied to the selected text, or a draft written from scratch when nothing is selected.
     static func command(instruction: String, selection: String?, settings: Settings, context: String? = nil) async throws -> String {
         let where_ = context.map { "\n\n" + $0 } ?? ""

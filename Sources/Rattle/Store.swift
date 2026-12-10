@@ -185,6 +185,21 @@ enum StyleCategory: String, Codable, CaseIterable, Identifiable {
         case .other: return "Applies to all apps not part of any styles."
         }
     }
+    /// What the AI is told about this kind of place, so the text reads like it belongs there. Other gets none:
+    /// it is everything Rattle can't place, so there is nothing to shape it toward.
+    var aiGuide: String? {
+        switch self {
+        case .email:
+            return "Style: this is an email. If the text is a whole message, lay it out as one: a greeting on its own line if the speaker addressed someone, short paragraphs, and a sign-off line only if the speaker said one. If the field already has text before the cursor, continue it in place instead of starting a new email. Never invent names, facts, a subject or a signature."
+        case .work:
+            return "Style: this is a work chat message. Keep it clear and direct, in short paragraphs; use a short list only if the speaker listed several items. No greeting or sign-off unless the speaker said one."
+        case .personal:
+            return "Style: this is a personal chat message. Keep it short and natural, the way the speaker said it. Do not add a greeting, a sign-off or formality."
+        case .other:
+            return nil
+        }
+    }
+
     static func forBundle(_ id: String?) -> StyleCategory {
         guard let id = id?.lowercased() else { return .other }
         let personal = ["com.apple.mobilesms", "net.whatsapp.whatsapp", "ru.keepcoder.telegram", "com.hnc.discord", "org.whispersystems.signal-desktop"]
@@ -323,6 +338,8 @@ struct Settings: Codable, Equatable {
     var llmBaseURL: String = "http://localhost:1234/v1"
     var llmModel: String = ""
     var llmKey: String = ""
+    /// The user picked an AI model or gave a key; the default local address alone may point at nothing.
+    var aiConfigured: Bool { !llmModel.isEmpty || !llmKey.isEmpty }
     /// Model for meeting summaries; "" uses llmModel.
     var summaryModel: String = ""
     /// Send the meeting recording (not the transcript) to the summary model when the AI server is Gemini.
@@ -330,6 +347,8 @@ struct Settings: Codable, Equatable {
     // Transforms
     var autoTransformID: String? = nil
     var commandModeEnabled: Bool = true
+    /// With an AI model set up, shape each dictation to its Style (emails laid out as emails, chat kept short).
+    var styleWithAI: Bool = true
     // Notetaker
     var notetakerSummaries: Bool = true
     var notetakerCaptureSystemAudio: Bool = true
@@ -386,6 +405,7 @@ struct Settings: Codable, Equatable {
         meetingSpeechModel = try c.decodeIfPresent(String.self, forKey: .meetingSpeechModel) ?? d.meetingSpeechModel
         autoTransformID = try c.decodeIfPresent(String.self, forKey: .autoTransformID)
         commandModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .commandModeEnabled) ?? d.commandModeEnabled
+        styleWithAI = try c.decodeIfPresent(Bool.self, forKey: .styleWithAI) ?? d.styleWithAI
         notetakerSummaries = try c.decodeIfPresent(Bool.self, forKey: .notetakerSummaries) ?? d.notetakerSummaries
         notetakerCaptureSystemAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerCaptureSystemAudio) ?? d.notetakerCaptureSystemAudio
         notetakerSaveAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerSaveAudio) ?? d.notetakerSaveAudio
@@ -403,7 +423,7 @@ struct Settings: Codable, Equatable {
     enum Keys: String, CodingKey {
         case translateEnabled, translateTo, bindings, shortcut, commandShortcut, micUID, language, model, soundsEnabled, cleanup, tones, appearance, showInDock, showFlowBar, launchAtLogin, autoCheckUpdates, userName
         case speechEngine, groqKey, groqModel, meetingSpeechModel, summaryModel, summaryFromAudio
-        case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio, notetakerOfferWhenMicInUse
+        case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, styleWithAI, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio, notetakerOfferWhenMicInUse
         case mcpEnabled, mcpNotes, mcpMeetings, mcpDictations, mcpSnippets, mcpAllowEdits, onboardingDone
         case flowBarEdge, flowBarAlwaysShow
     }

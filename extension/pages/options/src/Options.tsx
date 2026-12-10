@@ -401,7 +401,7 @@ const Options = () => {
 
       <Card className="r-options__card">
         <Row
-          detail="Removes fillers and adds punctuation once you’ve said ten words or more."
+          detail="Removes fillers and adds punctuation once you’ve said ten words or more, laid out for the site: emails as emails, chat kept short."
           title="Polish longer transcripts"
           trailing={
             <MonoSwitch

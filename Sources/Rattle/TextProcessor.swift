@@ -2,7 +2,8 @@ import Foundation
 
 /// Turns raw Whisper output into the text Rattle inserts: cleanup, dictionary, snippets, per-app tone.
 enum TextProcessor {
-    struct Output { var text: String; var corrected = 0; var dictFixes = 0 }
+    /// `snippet`: the whole utterance was a snippet trigger, so `text` is the user's own expansion, never to be reshaped.
+    struct Output { var text: String; var corrected = 0; var dictFixes = 0; var snippet = false }
 
     static func process(raw: String, settings: Settings, dictionary: [DictionaryEntry], snippets: [Snippet], category: StyleCategory) -> String {
         processDetailed(raw: raw, settings: settings, dictionary: dictionary, snippets: snippets, category: category).text
@@ -21,7 +22,7 @@ enum TextProcessor {
 
         // Snippets: whole-utterance match first, then inline.
         let norm = { (s: String) in s.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) }
-        if let s = snippets.first(where: { norm($0.trigger) == norm(t) }) { out.text = s.expansion; return out }
+        if let s = snippets.first(where: { norm($0.trigger) == norm(t) }) { out.text = s.expansion; out.snippet = true; return out }
         for s in snippets where !s.trigger.isEmpty { t = replaceWord(t, s.trigger, s.expansion) }
 
         if settings.cleanup != .none {
@@ -71,7 +72,8 @@ enum TextProcessor {
         return out
     }
 
-    private static func applyTone(_ s: String, _ tone: Tone) -> String {
+    /// Applied last, and again after any AI step, so a Very casual style stays lowercase.
+    static func applyTone(_ s: String, _ tone: Tone) -> String {
         switch tone {
         case .formal: return s
         case .casual:

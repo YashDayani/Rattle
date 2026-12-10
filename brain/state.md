@@ -1,18 +1,23 @@
 # state
 
 ## Now
-- Live: Mac v1.3.0 (GitHub release) and extension 0.6.0 (store, approved 2026-12-10). 0.6.1 (page pill hides while the Mac app dictates) is merged; uploaded and submitted for review by CI on 2026-12-10 (first automatic upload).
-- Store id macfbandfffgldjgfibcbnlpinagjggc wired in Bridge.swift, CI and extension-release.yml.
+- Live: Mac v1.3.0 (GitHub release) and extension 0.6.0 (store); 0.6.1 submitted for store review by CI on 2026-12-10.
+- Merged to main 2026-12-10, not yet released: #29 security pins, #30 open tabs survive an extension update,
+  #31 site icons in chips, #35 styles shaped with AI, #32 #36 #37 linked-settings streamlining
+  ([[ref-linked-settings-ownership]]). Needs Mac 1.4.0 + extension 0.6.2 to ship.
 
 ## Next
-- Call detection prompt is unverified with a real call; see [[ref-call-detection]]. Try a Zoom/Meet call and check the prompt appears after ~5 s.
-- Store uploads from CI work (v1.1 API, all three CWS_* secrets; first used for 0.6.1 on 2026-12-10).
-- Dependabot removed (Actions minutes); dependencies are checked locally before each release, see [[rule-dependencies]]. Open Dependabot PRs #25-#27 to close or fold into the next release.
+- Release: run [[rule-dependencies]] first (64 outdated npm packages; the closed Dependabot PRs #25-#27 were
+  actions 4->7/8 and 59 npm bumps), then bump VERSION in scripts/build.sh and extension/package.json.
+- Untested in the running apps: the "Managed in Rattle for Mac" card, AI email layout with a live model, the
+  update handover in a real Chrome update, one prompt per browser call ([[ref-call-detection]] also unverified).
 
 ## Blockers
 - None.
 
 ## Recently learned
-- CI runs per area (Mac job only for Mac paths, extension job only for extension/); releases start themselves after green CI on main when the version has no tag.
+- No CI on pull requests: check locally first, see [[rule-local-checks]]. CI runs per area on main only.
+- GitHub closes a stacked PR when its base branch is deleted on merge: retarget the next PR to main before
+  deleting. GitButler cannot push a stack whose PRs it can't update (its forge login lacks access): rename
+  the branch, push without force (the guard hook blocks force pushes), open a new PR.
 - extension-release.yml must build before `pnpm test`: the tests import workspace packages from their built output.
-- Store uploads must not contain the manifest `key`; `pnpm zip:store` strips and checks it.

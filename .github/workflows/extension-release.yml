@@ -3,8 +3,11 @@ name: Extension release
 # Builds the Chrome Web Store package of extension/ and, when asked, uploads it to the store item
 # macfbandfffgldjgfibcbnlpinagjggc (https://chromewebstore.google.com/detail/rattle/macfbandfffgldjgfibcbnlpinagjggc).
 #
-# Start it from the Actions tab → Extension release → "Run workflow". It releases the version in extension/package.json
-# (bump it first: the store refuses a version it has already seen). It checks that CI passed for the latest commit on the
+# It starts by itself: whenever CI passes on the default branch and extension/package.json has a version with no
+# extension-v<version> tag yet, it builds that version, uploads it and submits it for review (the upload still waits for a
+# reviewer on the chrome-web-store environment). So bumping the version and merging is a release; anything else is not.
+# You can also start it from the Actions tab → Extension release → "Run workflow", and choose whether to upload or submit.
+# It releases the version in extension/package.json (bump it first: the store refuses a version it has already seen). It checks that CI passed for the latest commit on the
 # default branch, builds with `pnpm zip:store` (no manifest key; checked by scripts/check-store-build.mjs), attests the zip,
 # keeps it as a workflow artifact and marks the commit with an extension-v<version> tag. It never creates a GitHub
 # Release: the Mac app's updater and install.sh read the repository's "latest release".
@@ -27,6 +30,10 @@ on:
         description: "Also submit it for review (otherwise it stays a draft in the dashboard)"
         type: boolean
         default: false
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -39,8 +46,39 @@ env:
   CWS_ITEM_ID: macfbandfffgldjgfibcbnlpinagjggc
 
 jobs:
+  # Cheap check on every CI run of the default branch: is there an extension version that has not been released yet?
+  decide:
+    name: Is there a new version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Is this version new
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$(git rev-parse HEAD)" != "$RUN_SHA" ]; then echo "The default branch has moved on; its own CI run decides."; exit 0; fi
+          version="$(node -p "require('./extension/package.json').version")"
+          if git rev-parse -q --verify "refs/tags/extension-v$version" >/dev/null; then echo "extension-v$version is already released. Nothing to do."; exit 0; fi
+          echo "extension-v$version is new: releasing it."
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build, check and attest
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write        # push the extension-v* tag
@@ -121,7 +159,8 @@ jobs:
   upload:
     name: Upload to the Chrome Web Store
     needs: build
-    if: inputs.upload
+    # An automatic release always uploads; a manual run uploads when asked.
+    if: github.event_name == 'workflow_run' || inputs.upload
     runs-on: ubuntu-latest
     environment: chrome-web-store   # waits for a required reviewer; holds the store credentials
     permissions: {}
@@ -140,7 +179,7 @@ jobs:
           CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ github.event_name == 'workflow_run' || inputs.publish }}
         run: |
           set -euo pipefail
           if [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ] || [ -z "$REFRESH_TOKEN" ]; then

@@ -17,4 +17,4 @@ Branch of [[home]]. One line per note; follow the wikilink.
 
 ## Delivery
 
-- [[ref-ci-cd-releases]] - CI for both halves, Mac release (v* tags, GitHub Release), extension store release (extension-v* tags, no Release).
+- [[ref-ci-cd-releases]] - Per-area CI; Mac and extension releases start themselves on a new version after green CI on main.

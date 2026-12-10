@@ -4,9 +4,11 @@ name: Release
 # build-provenance attestation (so anyone can verify the zip came from this repository). The app's built-in updater and
 # install.sh both read this release.
 #
-# Start it from the Actions tab → Release → "Run workflow" and type a version such as 1.2.0. The workflow checks that CI passed
-# for the latest commit on the default branch, creates the version tag on that commit, then builds and publishes. (Pushing a v*
-# tag yourself runs the build and publish steps on that tag instead.)
+# It starts by itself: whenever CI passes on the default branch and the default version in scripts/build.sh has no v<version>
+# tag yet, it releases that version. So bumping VERSION in scripts/build.sh and merging is a release; anything else is not.
+# You can also start it from the Actions tab → Release → "Run workflow" and type a version such as 1.2.0. Either way it checks
+# that CI passed for the latest commit on the default branch, creates the version tag on that commit, then builds and
+# publishes. (Pushing a v* tag yourself runs the build and publish steps on that tag instead.)
 #
 # One-time setup:
 #   • scripts/setup-update-signing.sh makes the Ed25519 update key: the PRIVATE half becomes the repository secret
@@ -32,6 +34,10 @@ on:
         type: string
   push:
     tags: ["v*"]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write        # create the tag and the release
@@ -44,9 +50,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Cheap check on every CI run of the default branch: is there a version that has not been released yet?
+  decide:
+    name: Is there a new version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the version to release
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$(git rev-parse HEAD)" != "$RUN_SHA" ]; then echo "The default branch has moved on; its own CI run decides."; exit 0; fi
+          version="$(sed -n 's/^VERSION="\${RATTLE_VERSION:-\(.*\)}"$/\1/p' scripts/build.sh)"
+          if [ -z "$version" ]; then echo "No default VERSION in scripts/build.sh"; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "v$version is already released. Nothing to do."; exit 0; fi
+          echo "v$version is new: releasing it."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   prepare:
     name: Check and tag
-    if: github.event_name == 'workflow_dispatch'
+    needs: decide
+    if: needs.decide.outputs.version != ''
     runs-on: ubuntu-latest
     environment: release           # pauses for approval when reviewers are set, and provides the optional tag-signing secrets
     outputs:
@@ -55,7 +95,7 @@ jobs:
       - name: Check the version
         id: meta
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.decide.outputs.version }}
         run: |
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$ ]]; then
             echo "Version must look like 1.2.0 (got: $VERSION)"; exit 1
@@ -114,8 +154,8 @@ jobs:
   build:
     name: Build and publish
     needs: [prepare]
-    # run for a pushed tag, or after the prepare job succeeded
-    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    # run for a pushed tag, or after the prepare job tagged a new version
+    if: ${{ !cancelled() && (needs.prepare.result == 'success' || github.event_name == 'push') }}
     runs-on: macos-latest
     env:
       TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}

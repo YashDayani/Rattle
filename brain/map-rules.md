@@ -6,4 +6,6 @@ summary: Auto-generated table of contents for rules/.
 
 Branch of [[home]]. One line per note; follow the wikilink.
 
+- [[rule-dependencies]] - Check dependencies locally before every release (no Dependabot): audit, outdated, action versions; fix in one batch.
+- [[rule-local-checks]] - Run the full checks on this Mac before opening or updating any PR; CI no longer runs on pull requests.
 - [[rule-security]] - Security rules: no secrets in git, pinned least-privilege workflows, no pull_request_target, bridge limits stay.

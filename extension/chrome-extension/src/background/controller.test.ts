@@ -201,6 +201,61 @@ describe('dictation controller helpers', () => {
 
     expect(sendToContent).toHaveBeenCalledWith(42, { t: 'TARGET_PROBE' }, { frameId: 0 });
   });
+
+  it('gives every open, allowed page the new scripts after an extension update', async () => {
+    const executeScript = vi.fn().mockResolvedValue([{ frameId: 0 }]);
+    let onInstalled: ((details: { reason: string }) => void) | undefined;
+    const chromeApi = {
+      commands: { onCommand: { addListener: vi.fn() } },
+      permissions: {
+        contains: vi.fn(async ({ origins }: { origins: string[] }) => !origins.includes('https://private.test/*')),
+        onAdded: { addListener: vi.fn() },
+      },
+      runtime: {
+        getURL: vi.fn(),
+        onConnect: { addListener: vi.fn() },
+        onInstalled: { addListener: vi.fn(listener => (onInstalled = listener)) },
+        onMessage: { addListener: vi.fn() },
+        onStartup: { addListener: vi.fn() },
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+      },
+      scripting: {
+        executeScript,
+        registerContentScripts: vi.fn().mockResolvedValue(undefined),
+        unregisterContentScripts: vi.fn().mockResolvedValue(undefined),
+      },
+      tabs: {
+        create: vi.fn(),
+        query: vi.fn(async (filter: { url?: string[] }) =>
+          filter.url
+            ? [
+                { id: 1, url: 'https://docs.example.com/a' },
+                { id: 2, url: 'https://mail.example.com/', discarded: true },
+                { id: 3, url: 'https://private.test/x' },
+                { id: 4, url: 'http://intranet.local/' },
+              ]
+            : [],
+        ),
+        sendMessage: vi.fn().mockResolvedValue({ hasTarget: false }),
+      },
+    } as unknown as typeof chrome;
+    const controller = new DictationController({
+      apiKeyStorage: { clear: vi.fn(), get: vi.fn(), set: vi.fn() },
+      chromeApi,
+      history: {} as never,
+      offscreen: { ensure: vi.fn(), scheduleClose: vi.fn() } as never,
+      settingsStorage: { get: vi.fn(), replace: vi.fn(), update: vi.fn() },
+    });
+
+    controller.initialize();
+    onInstalled?.({ reason: 'update' });
+
+    // Two scripts per tab, for the allowed, loaded tabs only: not the discarded one or the site without access.
+    await vi.waitFor(() => expect(executeScript).toHaveBeenCalledTimes(4));
+    const tabIds = new Set(executeScript.mock.calls.map(([injection]) => injection.target.tabId));
+    expect([...tabIds].sort()).toEqual([1, 4]);
+    expect(chromeApi.tabs.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('dictation routing between Rattle for Mac and Groq', () => {

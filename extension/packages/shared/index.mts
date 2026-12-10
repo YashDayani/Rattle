@@ -14,3 +14,4 @@ export * from './lib/design/icons.js';
 export * from './lib/design/flow-bar.js';
 export * from './lib/design/page-setup.js';
 export * from './lib/mac-promo.js';
+export * from './lib/page-handover.js';

@@ -99,6 +99,8 @@ class FloatingIndicator {
   #action: FloatingAction = 'toggle';
   #bars: HTMLElement[] = [];
   #button: HTMLButtonElement | undefined;
+  /** Set once a newer copy took over; late replies (settings, messages) must not mount the pill again. */
+  #destroyed = false;
   #dismissTimer: number | undefined;
   #host: HTMLDivElement | undefined;
   #label: HTMLSpanElement | undefined;
@@ -138,6 +140,15 @@ class FloatingIndicator {
     this.#applyVisibility();
   }
 
+  /** Removes the pill from the page, for a newer copy of this script taking over after an extension update. */
+  destroy(): void {
+    this.#destroyed = true;
+    this.#clearDismissTimer();
+    this.#host?.remove();
+    this.#host = undefined;
+    this.#button = undefined;
+  }
+
   setVisible(visible: boolean): void {
     this.#visible = visible;
     this.mount();
@@ -168,10 +179,11 @@ class FloatingIndicator {
   }
 
   private mount(): void {
-    if (this.#host) return;
+    if (this.#host || this.#destroyed) return;
     ensureBrandFont();
     const doc = this.document;
     const host = doc.createElement('div');
+    host.setAttribute('data-rattle', 'pill');
     host.style.cssText = 'bottom:20px;display:block;pointer-events:auto;position:fixed;right:20px;z-index:2147483647;';
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = doc.createElement('style');
@@ -242,10 +254,31 @@ class FloatingIndicator {
   }
 }
 
+/**
+ * Removes pills left on the page by an older copy of the extension. Called only once this copy owns the page
+ * (claimPage), so any pill already here is stale. Pills from 0.6.1 and earlier carry no data-rattle tag: they
+ * are recognised by their exact shape, an empty fixed div in the bottom-right corner at the top z-index.
+ */
+const removeStalePills = (doc: Document = document): void => {
+  for (const element of Array.from(doc.querySelectorAll<HTMLElement>('body > div, html > div'))) {
+    const { style } = element;
+    const tagged = element.getAttribute('data-rattle') === 'pill';
+    const legacy =
+      !element.hasAttribute('data-rattle') &&
+      element.childNodes.length === 0 &&
+      style.position === 'fixed' &&
+      style.right === '20px' &&
+      style.bottom === '20px' &&
+      style.zIndex === '2147483647' &&
+      style.pointerEvents === 'auto';
+    if (tagged || legacy) element.remove();
+  }
+};
+
 const installFloatingIndicator = (
   documentLike: Document = document,
   runtime: FloatingRuntime = chrome.runtime as unknown as FloatingRuntime,
-): void => {
+): (() => void) => {
   const indicator = new FloatingIndicator(documentLike, runtime);
   indicator.update('IDLE');
 
@@ -259,7 +292,8 @@ const installFloatingIndicator = (
     settings => indicator.setVisible(!isSettingsWithIndicator(settings) || settings.ui.showIndicator !== false),
     () => undefined,
   );
+  return () => indicator.destroy();
 };
 
-export { indicatorMode, installFloatingIndicator, shouldRetainTerminalFeedback };
+export { indicatorMode, installFloatingIndicator, removeStalePills, shouldRetainTerminalFeedback };
 export type { FloatingRuntime, IndicatorMode };

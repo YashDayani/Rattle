@@ -20,6 +20,8 @@ interface ContentRuntimeDependencies {
   onClipboardFallback?: () => void;
   runtime?: ContentRuntime;
   send?: ContentMessageSender;
+  /** Aborted when a newer copy of this script takes over the page after an extension update. */
+  signal?: AbortSignal;
 }
 
 const sendRuntimeMessage: ContentMessageSender = message => sendMessage(message);
@@ -54,7 +56,7 @@ const startContentRuntime = (dependencies: ContentRuntimeDependencies = {}): voi
   };
 
   // Preserve the active iframe's field before a global hotkey ever fires.
-  documentLike.addEventListener('focusin', () => void reportTarget(), true);
+  documentLike.addEventListener('focusin', () => void reportTarget(), { capture: true, signal: dependencies.signal });
   void reportTarget();
 
   runtime.onMessage.addListener((message, _sender, sendResponse) => {

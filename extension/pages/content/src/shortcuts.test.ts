@@ -148,3 +148,23 @@ describe('installShortcuts', () => {
     expect(h.send).not.toHaveBeenCalled();
   });
 });
+
+describe('handing the page to a newer copy', () => {
+  it('ties the key listeners to the stop signal, so an outdated copy goes quiet', () => {
+    const addEventListener = vi.fn();
+    const { signal } = new AbortController();
+    installShortcuts({
+      documentLike: { addEventListener } as never,
+      loadConfig: async () => ({ bindings: cloneDefaultBindings(), shortcut: null }),
+      onSettingsChanged: () => undefined,
+      runtime: { onMessage: { addListener: vi.fn() } },
+      send: vi.fn(),
+      signal,
+    });
+
+    expect(addEventListener.mock.calls.map(([type, , options]) => [type, options])).toEqual([
+      ['keydown', { capture: true, signal }],
+      ['keyup', { capture: true, signal }],
+    ]);
+  });
+});

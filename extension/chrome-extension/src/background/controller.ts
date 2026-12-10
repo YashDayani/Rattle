@@ -191,7 +191,9 @@ class DictationController {
     this.#chrome.runtime.onInstalled.addListener(details => {
       if (details.reason === 'install')
         void this.#chrome.tabs.create({ url: this.#chrome.runtime.getURL('options/index.html') });
-      void this.refreshContentScripts();
+      // An update cuts off the scripts in every open tab; give each tab the new version, so nobody has to reload.
+      if (details.reason === 'update') void this.registerContentScripts().then(() => this.bootstrapOpenTabs());
+      else void this.refreshContentScripts();
     });
     this.#chrome.runtime.onStartup.addListener(() => void this.refreshContentScripts());
     this.#chrome.permissions.onAdded.addListener(() => void this.refreshContentScripts());
@@ -527,6 +529,23 @@ class DictationController {
     if (!(await this.#chrome.permissions.contains({ origins: [origin] }))) return;
 
     await this.bootstrapTab(tab.id).catch(error => console.warn('Rattle active-tab bootstrap failed', error));
+  }
+
+  /**
+   * After an update: inject the new page scripts into every open web page Rattle may use. Each new copy retires
+   * the one the old version left there (claimPage in @extension/shared). Discarded tabs load fresh scripts when
+   * they come back, so they are skipped.
+   */
+  private async bootstrapOpenTabs(): Promise<void> {
+    const tabs = await this.#chrome.tabs.query({ url: SITE_MATCHES });
+    await Promise.all(
+      tabs.map(async tab => {
+        if (!tab.id || tab.discarded || !tab.url?.match(/^https?:/)) return;
+        const origin = `${new URL(tab.url).origin}/*`;
+        if (!(await this.#chrome.permissions.contains({ origins: [origin] }))) return;
+        await this.bootstrapTab(tab.id).catch(() => undefined); // Chrome pages, the store, closing tabs.
+      }),
+    );
   }
 
   private async bootstrapTab(tabId: number): Promise<void> {

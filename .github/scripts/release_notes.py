@@ -5,6 +5,9 @@
 
 Each non-merge commit becomes a "### subject" with its "- " bullets from the commit body; a commit without bullets becomes a plain
 bullet. A "Full Changelog" link closes the notes (the app's update sheet leaves that line out).
+
+Only commits that change the Mac app count: the Chrome extension, CI and notes ship on their own and would only clutter the
+app's update sheet.
 """
 import re
 import subprocess
@@ -27,7 +30,9 @@ if not prev:
 
 rng = f"{prev}..{tag}" if prev else tag
 sep, end = "\x1e", "\x1f"
-log = git("log", rng, "--no-merges", f"--pretty=format:%s{sep}%b{end}")
+# What ships in Rattle.app (scripts/ holds the build and release tooling, so a version bump alone adds nothing).
+MAC_PATHS = ["Sources", "Fonts", "Icon", "Illustrations", "Package.swift", "Package.resolved", "install.sh"]
+log = git("log", rng, "--no-merges", f"--pretty=format:%s{sep}%b{end}", "--", *MAC_PATHS)
 
 out = ["## What's new", ""]
 for chunk in log.split(end):

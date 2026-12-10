@@ -7,6 +7,7 @@ summary: Ship a Chrome extension release: bump version, wait for CI, run Extensi
 ---
 # How to release the Chrome extension
 
+0. Run the dependency check in [[rule-dependencies]].
 1. Bump `version` in `extension/package.json` (numeric, higher than the store's current one): `cd extension && pnpm update-version X.Y.Z`.
 2. Merge to `main`. CI runs only the jobs for what changed; when it passes, **Extension release starts by itself**
    because `extension-vX.Y.Z` has no tag yet. It builds, tags, uploads and submits for review.

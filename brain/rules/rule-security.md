@@ -18,7 +18,7 @@ Secrets and keys
 Workflows
 - Never use `pull_request_target`; PR runs get no secrets and a read-only token.
 - Default `permissions: contents: read`; grant more per job only (release jobs: contents/id-token/attestations).
-- Pin every third-party action by full commit SHA with a `# vN` comment; dependabot bumps them.
+- Pin every third-party action by full commit SHA with a `# vN` comment; bump them per [[rule-dependencies]].
 - `persist-credentials: false` on checkouts that do not push.
 - Install with `--frozen-lockfile --ignore-scripts`; no dependency cache in release builds.
 - Never put `${{ github.event.* }}` user-controlled text straight into `run:`; pass via `env:`.

@@ -7,7 +7,7 @@
 ## Next
 - Call detection prompt is unverified with a real call; see [[ref-call-detection]]. Try a Zoom/Meet call and check the prompt appears after ~5 s.
 - Store uploads from CI work (v1.1 API, all three CWS_* secrets; first used for 0.6.1 on 2026-12-10).
-- Dependabot is grouped (one Actions PR, one npm minor/patch PR a week); review major bumps by hand.
+- Dependabot removed (Actions minutes); dependencies are checked locally before each release, see [[rule-dependencies]]. Open Dependabot PRs #25-#27 to close or fold into the next release.
 
 ## Blockers
 - None.

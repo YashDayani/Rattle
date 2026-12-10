@@ -1,9 +1,12 @@
 name: CI
 
+# Pull requests are checked on the Mac before they are opened (brain/rules/rule-local-checks.md), not here: Actions
+# minutes are limited. CI runs once a change lands on main, where the release workflows wait for it to pass, and
+# by hand ("Run workflow") on any branch.
 on:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 # Read-only: CI never needs to write to the repository. There is no pull_request_target anywhere, so a fork's
 # code never runs with this repository's token or secrets.

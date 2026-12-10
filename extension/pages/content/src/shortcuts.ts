@@ -11,6 +11,8 @@ interface ShortcutDependencies {
   onSettingsChanged?: (listener: () => void) => void;
   runtime?: ShortcutRuntime;
   send?: ShortcutSender;
+  /** Aborted when a newer copy of this script takes over the page after an extension update. */
+  signal?: AbortSignal;
   writeClipboard?: (text: string) => Promise<void>;
 }
 
@@ -165,7 +167,7 @@ const installShortcuts = (dependencies: ShortcutDependencies = {}): void => {
         })();
       }
     },
-    true,
+    { capture: true, signal: dependencies.signal },
   );
 
   documentLike.addEventListener(
@@ -186,7 +188,7 @@ const installShortcuts = (dependencies: ShortcutDependencies = {}): void => {
       holding = null;
       releasedEarly = true;
     },
-    true,
+    { capture: true, signal: dependencies.signal },
   );
 };
 

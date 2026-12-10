@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
-import { indicatorMode, installFloatingIndicator, shouldRetainTerminalFeedback } from './indicator.js';
+import {
+  indicatorMode,
+  installFloatingIndicator,
+  removeStalePills,
+  shouldRetainTerminalFeedback,
+} from './indicator.js';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('indicatorMode', () => {
@@ -104,5 +109,46 @@ describe('indicatorMode', () => {
       attachShadow.mockRestore();
       host?.remove();
     }
+  });
+});
+
+describe('replacing the pill after an extension update', () => {
+  it('removes its own pill when torn down, and a late settings reply does not bring it back', async () => {
+    const pills = () => document.querySelectorAll('[data-rattle="pill"]').length;
+    const before = pills();
+    let answerSettings: (value: unknown) => void = () => undefined;
+    const runtime = {
+      onMessage: { addListener: vi.fn() },
+      sendMessage: vi.fn(() => new Promise(resolve => (answerSettings = resolve))),
+    };
+    const destroy = installFloatingIndicator(document, runtime);
+    expect(pills()).toBe(before + 1);
+
+    destroy();
+    answerSettings({ ui: { showIndicator: true } });
+    await Promise.resolve();
+    expect(pills()).toBe(before);
+  });
+
+  it('clears tagged pills and untagged pills from 0.6.1, and leaves the page alone', () => {
+    const tagged = document.createElement('div');
+    tagged.setAttribute('data-rattle', 'pill');
+    const legacy = document.createElement('div');
+    legacy.style.cssText = 'bottom:20px;display:none;pointer-events:auto;position:fixed;right:20px;z-index:2147483647;';
+    const pageWidget = document.createElement('div');
+    pageWidget.style.cssText = 'bottom:20px;position:fixed;right:20px;z-index:2147483647;';
+    pageWidget.textContent = 'Chat with us';
+    const meeting = document.createElement('div');
+    meeting.setAttribute('data-rattle', 'meeting');
+    document.body.append(tagged, legacy, pageWidget, meeting);
+
+    removeStalePills(document);
+
+    expect(tagged.isConnected).toBe(false);
+    expect(legacy.isConnected).toBe(false);
+    expect(pageWidget.isConnected).toBe(true);
+    expect(meeting.isConnected).toBe(true);
+    pageWidget.remove();
+    meeting.remove();
   });
 });

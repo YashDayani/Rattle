@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { indicatorMode, installFloatingIndicator, macPillLabel, shouldRetainTerminalFeedback } from './indicator.js';
+import { indicatorMode, installFloatingIndicator, shouldRetainTerminalFeedback } from './indicator.js';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('indicatorMode', () => {
@@ -68,18 +68,11 @@ describe('indicatorMode', () => {
     }
   });
 
-  it('names the Style the app chose', () => {
-    expect(macPillLabel('email')).toBe('Rattle for Mac · Email style');
-    expect(macPillLabel('personal')).toBe('Rattle for Mac · Personal style');
-    expect(macPillLabel('other')).toBe('Rattle for Mac');
-    expect(macPillLabel()).toBe('Rattle for Mac');
-  });
-
-  it('shows the app’s pill while it listens for this tab, even with the floating button off, then hides', async () => {
+  it('steps aside while Rattle for Mac dictates here, since the app shows its own Flow Bar', async () => {
     const listeners: Array<(message: unknown) => void> = [];
     const runtime = {
       onMessage: { addListener: vi.fn(listener => listeners.push(listener)) },
-      sendMessage: vi.fn().mockResolvedValue({ ui: { showIndicator: false } }),
+      sendMessage: vi.fn().mockResolvedValue({ ui: { showIndicator: true } }),
     };
     const originalAttachShadow = HTMLElement.prototype.attachShadow;
     let shadowRoot: ShadowRoot | undefined;
@@ -97,22 +90,16 @@ describe('indicatorMode', () => {
       installFloatingIndicator(document, runtime);
       await Promise.resolve();
       await Promise.resolve();
-      const button = shadowRoot?.querySelector('button') as HTMLButtonElement;
-      expect(host?.style.display).toBe('none');
+      expect(host?.style.display).toBe('block');
 
       listeners[0]?.({ t: 'MAC_DICTATION', state: 'listening', style: 'email' });
-      expect(host?.style.display).toBe('block');
-      expect(button.dataset.source).toBe('mac');
-      expect(button.dataset.mode).toBe('recording');
-      expect(button.textContent).toContain('Rattle for Mac · Email style');
+      expect(host?.style.display).toBe('none');
 
       listeners[0]?.({ t: 'MAC_DICTATION', state: 'processing' });
-      expect(button.dataset.mode).toBe('busy');
-      expect(button.textContent).toContain('Email style');
+      expect(host?.style.display).toBe('none');
 
       listeners[0]?.({ t: 'MAC_DICTATION', state: 'idle' });
-      expect(button.dataset.source).toBe('chrome');
-      expect(host?.style.display).toBe('none');
+      expect(host?.style.display).toBe('block');
     } finally {
       attachShadow.mockRestore();
       host?.remove();

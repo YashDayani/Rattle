@@ -1,16 +1,19 @@
 # state
 
 ## Now
-- Live: Mac v1.3.0 (GitHub release) and extension 0.6.0 (store); 0.6.1 submitted for store review by CI on 2026-12-10.
-- Merged to main 2026-12-10, not yet released: #29 security pins, #30 open tabs survive an extension update,
-  #31 site icons in chips, #35 styles shaped with AI, #32 #36 #37 linked-settings streamlining
-  ([[ref-linked-settings-ownership]]). Needs Mac 1.4.0 + extension 0.6.2 to ship.
+- Released 2026-12-10: Mac v1.4.0 (GitHub release, signed and notarized) and extension 0.6.2 (uploaded and
+  submitted for store review; store answered OK). 0.6.2 contains 0.6.1. Shipped in them: #29 security pins,
+  #30 open tabs survive an extension update, #31 site icons in chips, #35 styles shaped with AI, #32 #36 #37
+  linked-settings streamlining ([[ref-linked-settings-ownership]]), #39 dependency updates.
 
 ## Next
-- Release: run [[rule-dependencies]] first (64 outdated npm packages; the closed Dependabot PRs #25-#27 were
-  actions 4->7/8 and 59 npm bumps), then bump VERSION in scripts/build.sh and extension/package.json.
+- Watch the store review of 0.6.2.
 - Untested in the running apps: the "Managed in Rattle for Mac" card, AI email layout with a live model, the
-  update handover in a real Chrome update, one prompt per browser call ([[ref-call-detection]] also unverified).
+  update handover in a real Chrome update (0.6.1 -> 0.6.2 is the first chance), one prompt per browser call
+  ([[ref-call-detection]] also unverified).
+- Majors left out of the 0.6.2 dependency batch (27, e.g. @types/chrome 0.3, esbuild 0.28, wdio 9.33): take
+  them on their own when needed ([[rule-dependencies]]). Raising extension/.nvmrc to Node >=22.23.4 lets the
+  @wdio/logger override and the ~9.19 wdio ranges in tests/e2e go.
 
 ## Blockers
 - None.
@@ -20,4 +23,8 @@
 - GitHub closes a stacked PR when its base branch is deleted on merge: retarget the next PR to main before
   deleting. GitButler cannot push a stack whose PRs it can't update (its forge login lacks access): rename
   the branch, push without force (the guard hook blocks force pushes), open a new PR.
-- extension-release.yml must build before `pnpm test`: the tests import workspace packages from their built output.
+- `pnpm -r update` re-resolves the whole workspace, e2e included, and engine-strict then fails on packages that
+  need a newer Node; a named update does not move direct dependencies. What worked: update with
+  `--config.engine-strict=false`, hold back what needs newer Node, then prove it with a strict frozen install.
+- `pnpm update-version` rewrote any line holding the old version (fixed in #39); still check its diff.
+- The store accepted a new upload while the previous version was still in review.

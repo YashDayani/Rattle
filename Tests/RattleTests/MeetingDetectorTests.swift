@@ -42,4 +42,12 @@ final class MeetingDetectorTests: XCTestCase {
     func testReadsCoreAudioWithoutCrashing() {
         print("mic users now:", MeetingDetector.micUsers())
     }
+
+    func testBrowserCallsAreLeftToTheLinkedExtensionOnly() {
+        XCTAssertTrue(MeetingDetector.skipped(owner: "com.google.Chrome", browserOffersMeetings: true))
+        XCTAssertTrue(MeetingDetector.skipped(owner: "com.brave.Browser", browserOffersMeetings: true))
+        XCTAssertFalse(MeetingDetector.skipped(owner: "com.google.Chrome", browserOffersMeetings: false), "no extension offering: the app still offers")
+        XCTAssertFalse(MeetingDetector.skipped(owner: "us.zoom.xos", browserOffersMeetings: true), "native call apps are always the app's")
+        XCTAssertFalse(MeetingDetector.skipped(owner: "com.apple.Safari", browserOffersMeetings: true), "the extension isn't in Safari")
+    }
 }

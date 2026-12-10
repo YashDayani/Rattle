@@ -102,6 +102,28 @@ describe('MacLink connection', () => {
   });
 });
 
+describe('MacLink meeting prompt ownership', () => {
+  const prefsSent = (bridge: ReturnType<typeof makeBridge>) =>
+    bridge.request.mock.calls.filter(([type]) => type === 'prefs').map(([, params]) => params);
+
+  it('tells the app it offers browser calls, so the app leaves those to the tab', async () => {
+    const on = setup();
+    await on.link.sync();
+    await vi.waitFor(() => expect(prefsSent(on.bridge)).toEqual([{ offersMeetings: true }]));
+  });
+
+  it('says no when the offer is off or it has no website access, so the app keeps offering', async () => {
+    const off = setup({ settings: { offerMeetingRecording: false } });
+    await off.link.sync();
+    await vi.waitFor(() => expect(prefsSent(off.bridge)).toEqual([{ offersMeetings: false }]));
+
+    const noAccess = setup();
+    noAccess.chromeApi.permissions.contains.mockImplementation(async (p: { origins?: string[] }) => !p.origins);
+    await noAccess.link.sync();
+    await vi.waitFor(() => expect(prefsSent(noAccess.bridge)).toEqual([{ offersMeetings: false }]));
+  });
+});
+
 describe('MacLink dictation routing', () => {
   it('takes dictation only when connected and preferred', async () => {
     expect(await setup().link.shouldHandleDictation()).toBe(true);

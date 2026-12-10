@@ -32,6 +32,8 @@ import type {
 import type { ActivityStorage, SettingsStorage } from '@extension/storage';
 
 const NATIVE_PERMISSION: chrome.permissions.Permissions = { permissions: ['nativeMessaging'] };
+/** Website access, which the in-tab meeting prompt needs: without it the app keeps offering browser calls. */
+const SITE_ORIGINS = ['http://*/*', 'https://*/*'];
 const CONNECT_WAIT_MS = 12_000;
 const BADGE_CLEAR_MS = 4_000;
 
@@ -209,7 +211,19 @@ class MacLink {
       () => this.#chrome.runtime.lastError,
     ).catch(error => console.warn('Rattle context menus failed', error));
     this.#broadcastStatus();
+    if (this.#bridge.status.state === 'connected') void this.#sendPrefs();
     return this.status();
+  }
+
+  /**
+   * Tells the app whether this extension offers to record calls in Meet, Zoom and Teams tabs. While it does, the
+   * app's own "a call started" prompt skips browsers, so one call never gets two prompts. Older apps ignore it.
+   */
+  async #sendPrefs(): Promise<void> {
+    const settings = await this.#settings.get();
+    const siteAccess = await this.#chrome.permissions.contains({ origins: SITE_ORIGINS }).catch(() => false);
+    const offersMeetings = settings.mac.enabled && settings.mac.offerMeetingRecording && siteAccess;
+    await this.#bridge.request('prefs', { offersMeetings }).catch(() => undefined);
   }
 
   /** The options page's Connect: connect now and wait (briefly) for the outcome. */
@@ -616,6 +630,7 @@ class MacLink {
     this.#linked = linked;
     if (linked) {
       this.#aiMissing = false;
+      void this.#sendPrefs();
       // Linked once: the "Link Rattle for Mac" banner never shows again.
       void updateMacPromo({ linkedOnce: true }).catch(() => undefined);
       void this.logActivity({

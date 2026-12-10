@@ -59,7 +59,7 @@ final class MeetingDetector {
 
     private func poll() {
         let busy = NotetakerController.shared.state != .idle || DictationController.shared.phase != .idle
-        let app = rules.update(users: Self.micUsers(), now: Date(),
+        let app = rules.update(users: Self.micUsers(skipBrowsers: BridgeServer.shared.browserOffersMeetings), now: Date(),
                                enabled: AppStore.shared.settings.notetakerOfferWhenMicInUse, rattleBusy: busy)
         guard app != offeredApp else { return }
         offeredApp = app
@@ -87,8 +87,13 @@ final class MeetingDetector {
         return String(bundleID[..<r.lowerBound])
     }
 
+    /// A browser's call is the extension's to offer while it says it does (`prefs`): one prompt per call, in the tab.
+    static func skipped(owner: String, browserOffersMeetings: Bool) -> Bool {
+        browserOffersMeetings && BrowserContextStore.isBrowser(owner)
+    }
+
     /// Names of the other apps reading from a microphone right now.
-    static func micUsers() -> [String] {
+    static func micUsers(skipBrowsers: Bool = false) -> [String] {
         let me = ProcessInfo.processInfo.processIdentifier
         var names: [String] = []
         for process in objects(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList) {
@@ -96,6 +101,7 @@ final class MeetingDetector {
             let pid: pid_t = value(process, kAudioProcessPropertyPID) ?? 0
             guard pid != me, let raw = string(process, kAudioProcessPropertyBundleID), !ignored(bundleID: raw) else { continue }
             let owner = ownerBundleID(raw)
+            if skipped(owner: owner, browserOffersMeetings: skipBrowsers) { continue }
             let app = NSRunningApplication.runningApplications(withBundleIdentifier: owner).first ?? NSRunningApplication(processIdentifier: pid)
             if app?.processIdentifier == me { continue }
             let name = app?.localizedName ?? owner.components(separatedBy: ".").last ?? owner

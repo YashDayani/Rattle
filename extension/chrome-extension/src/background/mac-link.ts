@@ -34,6 +34,8 @@ import type { ActivityStorage, SettingsStorage } from '@extension/storage';
 const NATIVE_PERMISSION: chrome.permissions.Permissions = { permissions: ['nativeMessaging'] };
 /** Website access, which the in-tab meeting prompt needs: without it the app keeps offering browser calls. */
 const SITE_ORIGINS = ['http://*/*', 'https://*/*'];
+/** Vocabulary words already given to the app, so each goes once and a word deleted there stays deleted. */
+const VOCABULARY_SENT_KEY = 'rattle.vocabularySentToMac';
 const CONNECT_WAIT_MS = 12_000;
 const BADGE_CLEAR_MS = 4_000;
 
@@ -224,6 +226,34 @@ class MacLink {
     const siteAccess = await this.#chrome.permissions.contains({ origins: SITE_ORIGINS }).catch(() => false);
     const offersMeetings = settings.mac.enabled && settings.mac.offerMeetingRecording && siteAccess;
     await this.#bridge.request('prefs', { offersMeetings }).catch(() => undefined);
+  }
+
+  /**
+   * One word list: while linked the app's dictionary applies, so the browser's vocabulary joins it. Only words never
+   * sent before go, and they are remembered only once the app took them (an older app answers `unknown_type`).
+   */
+  async mergeVocabulary(): Promise<void> {
+    const local = this.#chrome.storage?.local;
+    if (!local) return;
+    const settings = await this.#settings.get();
+    const stored = (await local.get(VOCABULARY_SENT_KEY))[VOCABULARY_SENT_KEY];
+    const sent = new Set(Array.isArray(stored) ? (stored as string[]).map(word => word.toLowerCase()) : []);
+    const words = settings.vocabulary.map(word => word.trim()).filter(word => word && !sent.has(word.toLowerCase()));
+    if (words.length === 0) return;
+    try {
+      const { added } = await this.#bridge.request('dictionary.merge', { words: words.slice(0, 500) });
+      for (const word of words.slice(0, 500)) sent.add(word.toLowerCase());
+      await local.set({ [VOCABULARY_SENT_KEY]: [...sent] });
+      if (added > 0)
+        void this.logActivity({
+          feature: 'connection',
+          title: 'Added your vocabulary to Rattle for Mac',
+          detail: `${added} word${added === 1 ? '' : 's'} now in the app’s dictionary`,
+          ok: true,
+        });
+    } catch {
+      // Not linked any more, or an app without this request: try again next time.
+    }
   }
 
   /** The options page's Connect: connect now and wait (briefly) for the outcome. */
@@ -630,6 +660,7 @@ class MacLink {
     this.#linked = linked;
     if (linked) {
       this.#aiMissing = false;
+      void this.mergeVocabulary();
       void this.#sendPrefs();
       // Linked once: the "Link Rattle for Mac" banner never shows again.
       void updateMacPromo({ linkedOnce: true }).catch(() => undefined);

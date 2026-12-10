@@ -222,6 +222,16 @@ final class BridgeRouter {
         case "prefs":
             if let client, let offers = m["offersMeetings"] as? Bool { BridgeServer.shared.setOffersMeetings(client, offers) }
             return [:]
+        case "dictionary.merge":
+            guard let words = m["words"] as? [String], words.count <= Self.maxMergeWords else {
+                throw BridgeError(code: "bad_request", message: "dictionary.merge needs up to \(Self.maxMergeWords) words.")
+            }
+            let merged = Self.merge(words, into: store.dictionary)
+            if merged.added > 0 { store.dictionary = merged.entries }
+            if merged.added > 0 {
+                BridgeActivity.shared.log(.connection, "Added Chrome's vocabulary to the dictionary", detail: "\(merged.added) word\(merged.added == 1 ? "" : "s")")
+            }
+            return ["added": merged.added]
         case "activity.list":
             let limit = (m["limit"] as? NSNumber)?.intValue ?? 50
             return ["entries": BridgeActivity.shared.recent(limit).map(\.json)]
@@ -245,6 +255,21 @@ final class BridgeRouter {
         case "model": router.openSettings(.model)
         default: router.openSettings(.general)
         }
+    }
+
+    static let maxMergeWords = 500
+
+    /// The extension's vocabulary added to the dictionary as plain words (no replacement). Words already there, in any
+    /// case, are skipped; blank, multi-line or over-long entries are dropped.
+    static func merge(_ words: [String], into dictionary: [DictionaryEntry]) -> (entries: [DictionaryEntry], added: Int) {
+        var entries = dictionary
+        var known = Set(dictionary.map { $0.word.lowercased() })
+        for raw in words {
+            let w = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !w.isEmpty, w.count <= 100, !w.contains(where: \.isNewline), known.insert(w.lowercased()).inserted else { continue }
+            entries.append(DictionaryEntry(word: w, replacement: nil))
+        }
+        return (entries, entries.count - dictionary.count)
     }
 
     /// Most history records in one push or pull, well under the bridge's 8 MiB message cap.

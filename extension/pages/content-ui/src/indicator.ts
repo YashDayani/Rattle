@@ -4,7 +4,6 @@ import {
   createWave,
   ensureBrandFont,
   FLOW_BAR_CSS,
-  styleLabel,
   waveBarHeight,
 } from '@extension/shared';
 import type { DictationState, SessionSnapshot, SessionState, StyleCategory } from '@extension/shared';
@@ -51,12 +50,6 @@ const indicatorMode = (state: SessionState): IndicatorMode => {
   }
 };
 
-/** "Rattle for Mac · Email style": what the pill says while the app listens for this page. */
-const macPillLabel = (style?: StyleCategory): string => {
-  const label = styleLabel(style);
-  return label ? `Rattle for Mac · ${label}` : 'Rattle for Mac';
-};
-
 const shouldRetainTerminalFeedback = (previous: SessionState, next: SessionState): boolean =>
   (previous === 'PERSISTING' && next === 'IDLE') ||
   (terminalErrorStates.has(previous) && (next === 'PERSISTING' || next === 'IDLE'));
@@ -72,8 +65,6 @@ const styles = `
   .rattle-control[data-mode="idle"]:hover .text, .rattle-control[data-mode="idle"]:focus-visible .text { max-width:200px; opacity:1; }
   .rattle-control .wave, .rattle-control .dots, .rattle-control .status-icon { display:none; }
   .rattle-control:not([data-mode="idle"]) .mic { display:none; }
-  /* While Rattle for Mac dictates here, the pill leads with the Rattle mark, like the app's own bar. */
-  .rattle-control[data-source="mac"]:not([data-mode="idle"]) .mic { display:block; }
   .rattle-control[data-mode="recording"] .wave { display:flex; }
   .rattle-control[data-mode="busy"] .dots { display:flex; }
   .rattle-control[data-source="chrome"][data-mode="recording"] .text,
@@ -114,9 +105,9 @@ class FloatingIndicator {
   #lastState: SessionState = 'IDLE';
   /** Rolling input levels, oldest first, so the bars move like the app's waveform. */
   #levels: number[] = new Array(WAVE_BARS).fill(0);
-  #mac: { state: DictationState; style?: StyleCategory } | null = null;
+  /** Rattle for Mac is dictating into this tab; its own Flow Bar shows that, so this pill stays out of the way. */
+  #macActive = false;
   #wave: HTMLElement | undefined;
-  #autoWave: HTMLElement | undefined;
   #visible = true;
 
   constructor(
@@ -138,14 +129,13 @@ class FloatingIndicator {
   }
 
   /**
-   * Mirrors Rattle for Mac's dictation in this page: the app listens (fn on the
-   * Mac, or the shortcut here) and this tab gave it context, so the pill says so
-   * and names the Style the app chose. The app sends no levels, so the bars run
-   * on their own. Back to the browser state when the app goes idle.
+   * Rattle for Mac dictates into this tab (fn on the Mac, or the shortcut here).
+   * The app shows its own Flow Bar with this site's icon, so a second pill here
+   * would only repeat it: hide until the app goes idle.
    */
-  setMac(state: DictationState, style?: StyleCategory): void {
-    this.#mac = state === 'idle' ? null : { state, style: style ?? this.#mac?.style };
-    this.#render(this.#lastState);
+  setMac(state: DictationState): void {
+    this.#macActive = state !== 'idle';
+    this.#applyVisibility();
   }
 
   setVisible(visible: boolean): void {
@@ -156,32 +146,13 @@ class FloatingIndicator {
 
   #applyVisibility(): void {
     if (!this.#host) return;
-    // The app's pill shows even with the floating control hidden: it is feedback, not a control.
-    const show = this.#visible || this.#mac !== null || this.#lastState !== 'IDLE';
+    const show = !this.#macActive && (this.#visible || this.#lastState !== 'IDLE');
     this.#host.style.display = show ? 'block' : 'none';
   }
 
   #render(state: SessionState, detail?: string): void {
     this.mount();
-    if (!this.#button || !this.#label || !this.#wave || !this.#autoWave) return;
-
-    const mac = this.#mac;
-    if (mac && state === 'IDLE') {
-      const listening = mac.state === 'listening';
-      const label = macPillLabel(mac.style);
-      this.#action = 'toggle';
-      this.#button.dataset.mode = listening ? 'recording' : 'busy';
-      this.#button.dataset.source = 'mac';
-      this.#button.setAttribute('aria-pressed', String(listening));
-      this.#button.setAttribute('aria-label', listening ? `${label}, listening. Click to stop.` : `${label}, writing.`);
-      this.#button.title = listening ? 'Stop dictation in Rattle for Mac' : 'Rattle for Mac is writing';
-      this.#label.textContent = label;
-      // Inline display wins over the stylesheet: the app's bars run on their own.
-      this.#wave.style.display = 'none';
-      this.#autoWave.style.display = listening ? 'flex' : 'none';
-      this.#applyVisibility();
-      return;
-    }
+    if (!this.#button || !this.#label || !this.#wave) return;
 
     const mode = indicatorMode(state);
     this.#action = busyStates.has(state) ? 'cancel' : 'toggle';
@@ -192,7 +163,6 @@ class FloatingIndicator {
     this.#button.title = this.#title(state);
     this.#label.textContent = detail || mode.label;
     this.#wave.style.display = '';
-    this.#autoWave.style.display = 'none';
     this.#applyVisibility();
     this.#updateWave();
   }
@@ -222,14 +192,13 @@ class FloatingIndicator {
     const ok = createIconElement(doc, 'check', 14, 2);
     ok.classList.add('flow-icon', 'status-icon', 'status-icon--ok');
     const wave = createWave(doc, WAVE_BARS);
-    const autoWave = createWave(doc, 5, true);
     const dots = createDots(doc);
     const text = doc.createElement('span');
     text.className = 'text';
     const label = doc.createElement('span');
     label.className = 'label';
     text.append(label);
-    button.append(mic, warn, ok, wave.element, autoWave.element, dots, text);
+    button.append(mic, warn, ok, wave.element, dots, text);
     shadow.append(style, button);
     (doc.body ?? doc.documentElement).append(host);
 
@@ -238,7 +207,6 @@ class FloatingIndicator {
     this.#label = label;
     this.#bars = wave.bars;
     this.#wave = wave.element;
-    this.#autoWave = autoWave.element;
   }
 
   #accessibleLabel(label: string, state: SessionState): string {
@@ -284,7 +252,7 @@ const installFloatingIndicator = (
   runtime.onMessage.addListener(message => {
     if (isIndicatorMessage(message)) indicator.update(message.state, message.rms);
     if (isSessionStateMessage(message)) indicator.update(message.snapshot.state, 0, message.snapshot.detail);
-    if (isMacDictationMessage(message)) indicator.setMac(message.state, message.style);
+    if (isMacDictationMessage(message)) indicator.setMac(message.state);
   });
 
   void runtime.sendMessage({ t: 'SETTINGS_GET' }).then(
@@ -293,5 +261,5 @@ const installFloatingIndicator = (
   );
 };
 
-export { indicatorMode, installFloatingIndicator, macPillLabel, shouldRetainTerminalFeedback };
+export { indicatorMode, installFloatingIndicator, shouldRetainTerminalFeedback };
 export type { FloatingRuntime, IndicatorMode };

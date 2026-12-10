@@ -1,19 +1,18 @@
 # state
 
 ## Now
-- Monorepo move done (2026-12-09): extension copied from ~/Desktop/Rattle into extension/ (no .git, .env, dist, node_modules).
+- Released 2026-12-09: Mac v1.3.0 (GitHub release, latest) from PR #13; extension 0.6.0 submitted to the store by hand (in review). 0.6.1 (page pill hides while the Mac app dictates) is on PR #24; upload it once 0.6.0 is approved.
 - Store id macfbandfffgldjgfibcbnlpinagjggc wired in Bridge.swift, CI and extension-release.yml.
 
 ## Next
-- Call detection prompt + popup redesign built, unverified with a real call; see [[ref-call-detection]]. Try a Zoom/Meet call and check the prompt appears after ~5 s.
-- Cross-promo banners (Mac Home + extension Settings/side panel) built and tested, uncommitted with history sync; see [[ref-cross-promo]]. Try live: fresh profile -> banner, link -> gone for good.
-- History sync built (2026-12-09), uncommitted: needs a manual check with the real app + unpacked extension.
-- Commit the move (user decides; GitButler `but`).
-- Set up the `chrome-web-store` environment (required reviewer + CWS_* secrets) to enable store uploads.
-- Bump extension/package.json version before the first store release (store has seen 0.5.0?).
+- Call detection prompt is unverified with a real call; see [[ref-call-detection]]. Try a Zoom/Meet call and check the prompt appears after ~5 s.
+- Store uploads from CI: `chrome-web-store` environment has CWS_CLIENT_ID and CWS_CLIENT_SECRET; CWS_REFRESH_TOKEN still missing (OAuth Playground). A stray `chrome-web-stor` environment (typo) can be deleted.
+- First CI upload will show whether the store's v1.1 API still works; if not, move the upload step to the newer API.
+- Dependabot is grouped (one Actions PR, one npm minor/patch PR a week); review major bumps by hand.
 
 ## Blockers
 - None.
 
 ## Recently learned
+- extension-release.yml must build before `pnpm test`: the tests import workspace packages from their built output.
 - Store uploads must not contain the manifest `key`; `pnpm zip:store` strips and checks it.

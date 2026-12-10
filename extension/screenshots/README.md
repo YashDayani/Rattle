@@ -10,9 +10,9 @@ extension running in Chrome.
 | --- | --- | --- |
 | `global-01-dictate.png` | 1280 × 800 | Global screenshot |
 | `global-02-history.png` | 1280 × 800 | Global screenshot |
-| `global-03-dictation.png` | 1280 × 800 | Global screenshot |
-| `global-04-permissions.png` | 1280 × 800 | Global screenshot |
-| `global-05-dark.png` | 1280 × 800 | Global screenshot |
+| `global-03-meetings.png` | 1280 × 800 | Global screenshot |
+| `global-04-mac.png` | 1280 × 800 | Global screenshot |
+| `global-05-activity.png` | 1280 × 800 | Global screenshot |
 | `small-promo-tile.png` | 440 × 280 | Small promo tile |
 | `marquee-promo-tile.png` | 1400 × 560 | Marquee promo tile |
 

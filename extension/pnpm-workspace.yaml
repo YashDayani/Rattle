@@ -11,3 +11,11 @@ onlyBuiltDependencies:
   - esbuild
   - geckodriver
   - unrs-resolver
+
+# Security pins for packages pulled in by other packages (see brain/rules/rule-dependencies.md). Each one only lifts
+# the vulnerable range to its patched release; drop it once the package that brings it in ships the fix itself.
+overrides:
+  # @dotenvx/dotenvx (packages/env, build time only): ReDoS and method injection, fixed in 4.0.4.
+  'picomatch@>=4.0.0 <4.0.4': ^4.0.4
+  # @dotenvx/dotenvx > execa (build time only, Windows): command and argument injection, fixed in 7.1.1.
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1

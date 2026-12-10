@@ -1,6 +1,6 @@
 {
   "name": "@extension/groq",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Direct Groq API client for the voice dictation extension",
   "type": "module",
   "private": true,

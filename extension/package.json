@@ -1,6 +1,6 @@
 {
   "name": "rattle-chrome-extension",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "chrome extension boilerplate",
   "license": "MIT",
   "private": true,

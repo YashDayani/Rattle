@@ -179,6 +179,8 @@ export interface BridgeRequestMap {
     params: { meetingId?: string };
     result: { meetingId: string; subject: string; body: string };
   };
+  /** The extension offers to record calls in its tabs, so the app's own prompt leaves browsers to it. */
+  prefs: { params: { offersMeetings: boolean }; result: Record<string, never> };
   'activity.list': { params: { limit?: number }; result: { entries: ActivityEntry[] } };
   /** Brings the app forward on one of its settings pages. Apps older than 0.6.2's partner answer `unknown_type`. */
   'app.open': { params: { target: MacSettingsTarget }; result: Record<string, never> };

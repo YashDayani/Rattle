@@ -183,6 +183,10 @@ final class BridgeServer: ObservableObject {
     private var clients: [Int32: (source: DispatchSourceRead, buffer: Data)] = [:]
     /// Extensions that said hello, by socket, with their version.
     private var linked: [Int32: String] = [:] { didSet { publishLink() } }
+    /// Linked extensions that offer to record calls in their own tabs (`prefs`), so the app doesn't offer them too.
+    private var meetingOffers: Set<Int32> = []
+    var browserOffersMeetings: Bool { !meetingOffers.isEmpty }
+    func setOffersMeetings(_ fd: Int32, _ offers: Bool) { if offers { meetingOffers.insert(fd) } else { meetingOffers.remove(fd) } }
     /// Version of a connected extension, nil when none is linked.
     @Published private(set) var extensionVersion: String?
     @Published private(set) var linkedSince: Date?
@@ -261,6 +265,7 @@ final class BridgeServer: ObservableObject {
         clients[fd]?.source.cancel()
         clients[fd] = nil
         linked[fd] = nil
+        meetingOffers.remove(fd)
         close(fd)
     }
 

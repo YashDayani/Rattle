@@ -45,6 +45,7 @@ Error codes: `bad_request`, `unknown_type`, `app_unavailable`, `not_recording`, 
 | `ask` | `question: string, page?: { url, title, text }` | `{ answer: string }` |
 | `people.brief` | `names: string[]` | `{ people: { name, meetings: { id, title, date, snippet }[] }[], brief?: string }` |
 | `followup.draft` | `meetingId?: string` (default: latest meeting) | `{ meetingId, subject, body }` |
+| `prefs` | `offersMeetings: boolean` | `{}`. The extension offers to record calls in Meet, Zoom and Teams tabs; while any linked extension says so, the app's own prompt skips browsers |
 | `activity.list` | `limit?: number` (default 50, max 200) | `{ entries: ActivityEntry[] }`, newest first |
 | `app.open` | `target: "dictation"\|"model"\|"style"\|"dictionary"` | `{}`. Brings the app forward on that page; the extension's settings link here while the app owns dictation |
 | `history.push` | `records: HistorySyncRecord[]` (≤ 300), `deleted: { id, at }[]` | `{ accepted, deleted, rev }` |

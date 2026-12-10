@@ -219,6 +219,9 @@ final class BridgeRouter {
             let since = (m["since"] as? NSNumber)?.int64Value ?? 0
             let limit = min(Self.maxSyncBatch, max(1, (m["limit"] as? NSNumber)?.intValue ?? Self.maxSyncBatch))
             return HistorySync.changes(since: since, limit: limit, history: store.history, tombstones: store.historyTombstones).json
+        case "prefs":
+            if let client, let offers = m["offersMeetings"] as? Bool { BridgeServer.shared.setOffersMeetings(client, offers) }
+            return [:]
         case "activity.list":
             let limit = (m["limit"] as? NSNumber)?.intValue ?? 50
             return ["entries": BridgeActivity.shared.recent(limit).map(\.json)]

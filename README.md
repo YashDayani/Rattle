@@ -209,4 +209,8 @@ Full notices ship inside the app bundle (`Contents/Resources/lucide-LICENSE.txt`
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE): free to use, study and modify for any noncommercial purpose.
+Copyright (c) 2026 Yash Dayani.
+
+Rattle for Mac and Rattle for Chrome are open source under the [GNU General Public License v3.0](LICENSE): you may use, study, change and share them, including commercially. If you distribute a changed version, you must release its source under the same license. It comes with no warranty.
+
+The extension started from a boilerplate under the MIT License, whose notice is kept in [extension/LICENSE](extension/LICENSE).

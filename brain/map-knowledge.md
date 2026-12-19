@@ -6,6 +6,7 @@ summary: Auto-generated table of contents for knowledge/.
 
 Branch of [[home]]. One line per note; follow the wikilink.
 
+- [[decision-license-gpl]] - Rattle (app and extension) moved from PolyForm Noncommercial to GPL-3.0; extension boilerplate notice stays MIT.
 - [[fact-extension-ids]] - Extension ids: store macfbandfffgldjgfibcbnlpinagjggc (no manifest key), dev njfgkfbjjmofmcajbdkmkogdlanjjepo (key).
 - [[gotcha-guard-hooks-block-commands]] - Local hooks block recursive deletes and plain git writes; move files to the scratchpad and use but.
 - [[howto-release-the-extension]] - Ship a Chrome extension release: bump version, wait for CI, run Extension release, approve upload.

@@ -15,7 +15,9 @@ enum TextProcessor {
 
     static func processDetailed(raw: String, settings: Settings, dictionary: [DictionaryEntry], snippets: [Snippet], category: StyleCategory) -> Output {
         var out = Output(text: "")
-        var t = raw.replacingOccurrences(of: "\n", with: " ")
+        // Left over from the dictionary prompt (", " or ".com, "). Speech Whisper really heard starts with a space.
+        var t = raw.replacingOccurrences(of: #"^(?:\.com)?[,.;:]\s+(?=\S)"#, with: "", options: .regularExpression)
+        t = t.replacingOccurrences(of: "\n", with: " ")
         t = t.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\)"#, with: " ", options: .regularExpression) // [BLANK_AUDIO], (music)
         t = t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         if t.isEmpty { return out }

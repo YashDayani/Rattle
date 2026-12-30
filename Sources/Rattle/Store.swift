@@ -317,6 +317,13 @@ struct Settings: Codable, Equatable {
         if parts[0] == "cloud" { return (dictation, CloudSpeech(key: groqKey, model: parts[1])) }
         return (WhisperModel.all.first { $0.id == parts[1] } ?? dictation, nil)
     }
+    /// Models on this Mac that dictation or meetings need, so they can't be deleted.
+    var localModelsInUse: Set<String> {
+        var ids: Set<String> = speechEngine == .local ? [model] : []
+        let meetings = meetingSpeech
+        if meetings.cloud == nil { ids.insert(meetings.model.id) }
+        return ids
+    }
     var soundsEnabled: Bool = true
     var cleanup: CleanupLevel = .light
     var tones: [String: Tone] = [

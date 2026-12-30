@@ -24,4 +24,31 @@ final class WhisperServerTests: XCTestCase {
         XCTAssertNil(fields(seconds: 5, prompt: "")["prompt"])
         XCTAssertEqual(fields(seconds: 5)["language"], "en")
     }
+
+    /// A bare list invites Whisper to carry on with it, which garbles or drops the start of the dictation.
+    func testDictionaryPromptIsAFinishedSentence() {
+        XCTAssertEqual(Transcriber.prompt(["Feedspace", "pycaps"]), "Feedspace, pycaps.")
+        XCTAssertEqual(Transcriber.prompt(["TechUp", "Acme Inc."]), "TechUp, Acme Inc.")
+        XCTAssertEqual(Transcriber.prompt([]), "")
+    }
+
+    private func cleaned(_ raw: String) -> String {
+        var settings = Settings()
+        settings.cleanup = .light
+        return TextProcessor.process(raw: raw, settings: settings, dictionary: [], snippets: [], category: .other)
+    }
+
+    func testStrayStartFromThePromptIsRemoved() {
+        XCTAssertEqual(cleaned(", all the rules are followed.\n"), "All the rules are followed.")
+        XCTAssertEqual(cleaned(".com, also add the icons.\n"), "Also add the icons.")
+        XCTAssertEqual(cleaned(". We need a new tool.\n"), "We need a new tool.")
+        XCTAssertEqual(cleaned(",\n also use the margin.\n"), "Also use the margin.")
+    }
+
+    /// Speech Whisper really heard starts with a space, and a file name keeps its dot.
+    func testRealStartsAreKept() {
+        XCTAssertEqual(cleaned(" , and one more thing."), ", And one more thing.")
+        XCTAssertEqual(cleaned(".env goes in the root."), ".Env goes in the root.")
+        XCTAssertEqual(cleaned("... and then it stopped."), "... And then it stopped.")
+    }
 }

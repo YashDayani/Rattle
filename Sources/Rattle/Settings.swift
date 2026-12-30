@@ -168,6 +168,7 @@ struct SystemTab: View {
 struct ModelTab: View {
     @ObservedObject var store = AppStore.shared
     @ObservedObject var dl = ModelDownloader.shared
+    @LocalState private var toDelete: WhisperModel?
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
@@ -175,6 +176,12 @@ struct ModelTab: View {
                 engineOption(.cloud, icon: "cloud", title: "Cloud", detail: "Groq's hosted Whisper. Faster, but audio is sent to Groq.")
             }
             if store.settings.speechEngine == .cloud { cloudSettings } else { localSettings }
+        }
+        .alert("Delete \(toDelete?.title ?? "model")?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), presenting: toDelete) { m in
+            Button("Delete", role: .destructive) { dl.delete(m) }
+            Button("Cancel", role: .cancel) {}
+        } message: { m in
+            Text("This frees \(ByteCountFormatter.string(fromByteCount: ModelStore.size(of: m.storedAt), countStyle: .file)) on this Mac. To use this model again you'll need to download it again.")
         }
     }
 
@@ -264,8 +271,17 @@ struct ModelTab: View {
             PillButton(title: "Download") { dl.download(m) }
         } else if store.settings.model == m.id {
             Label { Text("Active") } icon: { Icon("checkmark.circle.fill", 14) }.font(Theme.sans(12.5, .medium)).foregroundStyle(.green)
+                .help("To delete this model, switch to another one first.")
         } else {
-            PillButton(title: "Use") { store.settings.model = m.id }
+            HStack(spacing: 12) {
+                PillButton(title: "Use") { store.settings.model = m.id }
+                let inUse = store.settings.localModelsInUse.contains(m.id)
+                Button { toDelete = m } label: { Icon("trash", 16) }
+                    .buttonStyle(.press).pointer().foregroundStyle(Theme.muted)
+                    .disabled(inUse).opacity(inUse ? 0.35 : 1)
+                    .help(inUse ? "Meetings use this model. Change that in Settings → AI to delete it." : "Delete \(m.title)")
+                    .accessibilityLabel("Delete \(m.title)")
+            }
         }
     }
 }

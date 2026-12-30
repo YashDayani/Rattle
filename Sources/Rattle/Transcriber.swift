@@ -12,6 +12,8 @@ struct WhisperModel: Identifiable, Hashable {
     var fileName: String { "ggml-\(id).bin" }
     var remote: URL { URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/\(fileName)")! }
     var localURL: URL { ModelStore.dir.appendingPathComponent(fileName) }
+    /// Everything this model keeps on disk: one file for Whisper, one folder for Parakeet.
+    var storedAt: URL { parakeet.map { AsrModels.defaultCacheDirectory(for: $0) } ?? localURL }
     var family: String { parakeet != nil ? "Parakeet" : "Whisper" }
     var installed: Bool {
         if let v = parakeet { return AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: v), version: v) }
@@ -38,6 +40,19 @@ enum ModelStore {
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
+
+    /// Bytes used by a model's file or folder.
+    static func size(of url: URL) -> Int64 {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        let inside = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))?.compactMap { $0 as? URL } ?? []
+        return ([url] + inside).reduce(0) { sum, file in
+            guard let v = try? file.resourceValues(forKeys: keys), v.isRegularFile == true else { return sum }
+            return sum + Int64(v.fileSize ?? 0)
+        }
+    }
+
+    /// Removed for good, not moved to the Trash: the point is to free the space, and it can be downloaded again.
+    static func delete(at url: URL) throws { try FileManager.default.removeItem(at: url) }
 }
 
 @MainActor
@@ -68,6 +83,17 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         let t = session.downloadTask(with: m.remote)
         active[t.taskIdentifier] = m
         t.resume()
+    }
+
+    /// Deletes a downloaded model, unless dictation or meetings still use it.
+    func delete(_ m: WhisperModel) {
+        guard progress[m.id] == nil, m.installed, !AppStore.shared.settings.localModelsInUse.contains(m.id) else { return }
+        error = nil
+        Task {
+            if let v = m.parakeet { await ParakeetEngine.shared.unload(v) }
+            do { try ModelStore.delete(at: m.storedAt) } catch { self.error = "Couldn't delete \(m.title): \(error.localizedDescription)" }
+            objectWillChange.send()
+        }
     }
 
     nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData _: Int64, totalBytesWritten w: Int64, totalBytesExpectedToWrite e: Int64) {
@@ -237,6 +263,11 @@ actor ParakeetEngine {
     private var manager: AsrManager?
     private var loaded: AsrModelVersion?
 
+    /// Lets go of a model that is about to be deleted, so its space is really freed.
+    func unload(_ version: AsrModelVersion) {
+        if loaded == version { manager = nil; loaded = nil }
+    }
+
     func transcribe(samples: [Float], version: AsrModelVersion) async throws -> String {
         if manager == nil || loaded != version {
             let models = try await AsrModels.downloadAndLoad(version: version)
@@ -268,9 +299,16 @@ enum Transcriber {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// The dictionary as Whisper's prompt. It ends like a finished sentence: after a bare list Whisper may carry on
+    /// with the list instead of the speech, which garbles the first words or leaves nothing but "and".
+    static func prompt(_ vocabulary: [String]) -> String {
+        let list = vocabulary.joined(separator: ", ")
+        return list.isEmpty || list.hasSuffix(".") ? list : list + "."
+    }
+
     static func transcribe(samples: [Float], model: WhisperModel, language: String, vocabulary: [String], cloud: CloudSpeech? = nil) async throws -> String {
         if let cloud {
-            return try await cloud.transcribe(wav: AudioRecorder.wav(from: samples), language: language, prompt: vocabulary.joined(separator: ", "))
+            return try await cloud.transcribe(wav: AudioRecorder.wav(from: samples), language: language, prompt: prompt(vocabulary))
         }
         guard model.installed else { throw Failure.noModel(model.title) }
         if let v = model.parakeet {
@@ -280,7 +318,7 @@ enum Transcriber {
         let lang = model.multilingual ? language : "en"
         if WhisperServer.shared.serverPath != nil {
             WhisperServer.shared.ensure(model: model)
-            if let text = try? await WhisperServer.shared.transcribe(samples: samples, language: lang, prompt: vocabulary.joined(separator: ", ")) {
+            if let text = try? await WhisperServer.shared.transcribe(samples: samples, language: lang, prompt: prompt(vocabulary)) {
                 return text
             }
         }
@@ -291,7 +329,7 @@ enum Transcriber {
 
         var args = ["-m", model.localURL.path, "-f", wav.path, "-nt", "-np", "-t", "6"]
         args += ["-l", lang]
-        if !vocabulary.isEmpty { args += ["--prompt", vocabulary.joined(separator: ", ")] }
+        if !vocabulary.isEmpty { args += ["--prompt", prompt(vocabulary)] }
 
         return try await Task.detached(priority: .userInitiated) {
             let p = Process()

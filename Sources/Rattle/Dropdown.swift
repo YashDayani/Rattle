@@ -46,7 +46,8 @@ final class DropdownMenuController: ObservableObject {
     private var panel: NSPanel?
     private var monitor: Any?
 
-    func show(titles: [String], selected: Int?, pick: @escaping (Int) -> Void) {
+    /// `width` is for small triggers such as an icon: the menu then lines up with the trigger's right edge.
+    func show(titles: [String], selected: Int?, width: CGFloat? = nil, pick: @escaping (Int) -> Void) {
         guard let anchor, let window = anchor.window else { return }
         count = titles.count
         highlight = selected
@@ -57,7 +58,7 @@ final class DropdownMenuController: ObservableObject {
         let below = trigger.minY - 4 - height
         let y = below >= floor ? below : trigger.maxY + 4   // flip above the trigger when there is no room below
 
-        let p = NSPanel(contentRect: NSRect(x: trigger.minX, y: y, width: trigger.width, height: height),
+        let p = NSPanel(contentRect: NSRect(x: width.map { trigger.maxX - $0 } ?? trigger.minX, y: y, width: width ?? trigger.width, height: height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -108,7 +109,7 @@ final class DropdownMenuController: ObservableObject {
     }
 }
 
-private struct DropdownAnchor: NSViewRepresentable {
+struct DropdownAnchor: NSViewRepresentable {
     let controller: DropdownMenuController
     func makeNSView(context: Context) -> NSView { let v = NSView(); controller.anchor = v; return v }
     func updateNSView(_ v: NSView, context: Context) { controller.anchor = v }

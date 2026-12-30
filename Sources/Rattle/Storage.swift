@@ -7,6 +7,9 @@ enum Storage {
         var models: [String: Int64] = [:]
         var recordings: Int64 = 0
         var recordingCount = 0
+        /// Saved dictation audio.
+        var dictations: Int64 = 0
+        var dictationCount = 0
         /// Dictations, meetings, notes, dictionary, snippets and settings.
         var data: Int64 = 0
         var app: Int64 = 0
@@ -16,7 +19,7 @@ enum Storage {
 
         var modelTotal: Int64 { models.values.reduce(0, +) }
         var rest: Int64 { data + app + caches + other }
-        var total: Int64 { modelTotal + recordings + rest }
+        var total: Int64 { modelTotal + recordings + dictations + rest }
     }
 
     private static let dataFiles = ["history", "history-deleted", "meetings", "notes", "folders", "dictionary", "snippets", "transforms",
@@ -37,15 +40,17 @@ enum Storage {
         u.models = models.mapValues(ModelStore.size).filter { $0.value > 0 }
         let clips = recordings(in: support.appendingPathComponent("Recordings"))
         u.recordings = size(clips); u.recordingCount = clips.count
+        let spoken = recordings(in: support.appendingPathComponent(DictationAudio.folder))
+        u.dictations = size(spoken); u.dictationCount = spoken.count
         u.data = size(dataFiles.map { support.appendingPathComponent($0) })
         u.app = ModelStore.size(of: app)
         u.caches = size(caches)
         let modelsHere = models.filter { $0.value.path.hasPrefix(support.path + "/") }.keys.reduce(0) { $0 + (u.models[$1] ?? 0) }
-        u.other = max(0, ModelStore.size(of: support) - modelsHere - u.recordings - u.data)
+        u.other = max(0, ModelStore.size(of: support) - modelsHere - u.recordings - u.dictations - u.data)
         return u
     }
 
-    /// Saved meeting audio, leaving out meetings whose audio is still being written or read.
+    /// Saved meeting (or dictation) audio, leaving out meetings whose audio is still being written or read.
     static func recordings(in dir: URL = AppStore.recordingsDir, keeping busy: Set<UUID> = []) -> [URL] {
         let keep = Set(busy.map { $0.uuidString + ".m4a" })
         return ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
@@ -70,6 +75,9 @@ struct StorageTab: View {
     @LocalState private var modelToDelete: WhisperModel?
     @LocalState private var clips: [URL] = []
     @LocalState private var confirmRecordings = false
+    @LocalState private var cleanup: DictationCleanup?
+    @LocalState private var spoken: [URL] = []
+    @LocalState private var nothingToClean: String?
     @LocalState private var error: String?
 
     var body: some View {
@@ -77,6 +85,7 @@ struct StorageTab: View {
             if let u = usage {
                 overview(u)
                 if !u.models.isEmpty { models(u) }
+                if u.dictationCount > 0 { dictations(u) }
                 if u.recordingCount > 0 { recordings(u) }
                 rest(u)
                 if let e = error ?? dl.error { Text(e).font(Theme.sans(13)).foregroundStyle(.red) }
@@ -93,6 +102,24 @@ struct StorageTab: View {
         } message: {
             Text("This frees \(Storage.text(Storage.size(clips))) on this Mac. Transcripts and summaries stay, but you won't be able to play these meetings again.")
         }
+        .alert("Delete \(spoken.count) dictation \(spoken.count == 1 ? "recording" : "recordings")?", isPresented: Binding(get: { cleanup != nil }, set: { if !$0 { cleanup = nil } }), presenting: cleanup) { _ in
+            Button("Delete", role: .destructive) {
+                let failed = DictationAudio.shared.delete(spoken)
+                if failed > 0 { error = "Couldn't delete \(failed) of the recordings." }
+                Task { await measure() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { c in
+            Text("This frees \(Storage.text(Storage.size(spoken))) on this Mac\(c.keepDays.map { " and keeps the last \($0) days" } ?? ""). The text stays in your history, but you won't be able to transcribe these dictations again.")
+        }
+    }
+
+    /// Finds what this clean-up would delete, and asks first.
+    private func pick(_ c: DictationCleanup) {
+        spoken = DictationAudio.shared.files(olderThan: c.keepDays)
+        error = nil
+        nothingToClean = spoken.isEmpty ? "Nothing to delete. All of them are from the last \(c.keepDays ?? 0) days." : nil
+        if !spoken.isEmpty { cleanup = c }
     }
 
     private func measure() async {
@@ -108,7 +135,7 @@ struct StorageTab: View {
     // MARK: Overview
 
     private func overview(_ u: Storage.Usage) -> some View {
-        let parts: [(String, Int64, Color)] = [("Speech models", u.modelTotal, Theme.ink), ("Meeting recordings", u.recordings, Theme.muted), ("Everything else", u.rest, Theme.switchOff)]
+        let parts: [(String, Int64, Color)] = [("Speech models", u.modelTotal, Theme.ink), ("Recordings", u.recordings + u.dictations, Theme.muted), ("Everything else", u.rest, Theme.switchOff)]
             .filter { $0.1 > 0 }
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
@@ -174,6 +201,16 @@ struct StorageTab: View {
                     clips = NotetakerController.shared.deletableRecordings()
                     if clips.isEmpty { error = "This recording is still in use. Try again when the meeting is finished." } else { confirmRecordings = true }
                 }
+            }
+        }
+    }
+
+    private func dictations(_ u: Storage.Usage) -> some View {
+        section("Dictation recordings") {
+            row("\(u.dictationCount) \(u.dictationCount == 1 ? "recording" : "recordings")", "Audio only. The text in your history is separate.", u.dictations) { EmptyView() }
+            SettingRow(title: "Clean up", detail: nothingToClean ?? "Deletes older recordings now. You'll be asked first.", last: true) {
+                Dropdown<DictationCleanup?>(selection: Binding(get: { nil }, set: { if let c = $0 { pick(c) } }),
+                                            options: [(nil, "Choose…")] + DictationCleanup.allCases.map { ($0, $0.title) }, width: 180)
             }
         }
     }

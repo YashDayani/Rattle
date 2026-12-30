@@ -25,7 +25,7 @@
 ## Why Rattle
 
 - **Dictation that works in every app.** Hold `fn`, speak, let go. Rattle cleans the text up and types it into whatever field has focus. No app-specific plugins.
-- **Private by default.** Speech is transcribed on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Audio only leaves your Mac if you pick Groq for transcription or a hosted AI server for notes.
+- **Private by default.** Speech is transcribed on your Mac with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Audio only leaves your Mac if you pick Groq or an AI service for transcription, or a hosted AI server for notes.
 - **Meetings without a bot.** Rattle records your mic and the call audio on your Mac, transcribes both sides and writes the notes. Nobody joins your call.
 - **Your data is yours to use.** A built-in MCP server lets Claude Desktop, Cursor, Claude Code and other clients search your notes, meetings and dictations.
 - **Native.** SwiftUI and AppKit, no Electron, no Xcode project to maintain. One script builds the app.
@@ -85,7 +85,9 @@ On first launch a short setup asks for your name, appearance, permissions, speec
 
 1. **Allow Microphone and Accessibility.** Microphone is for hearing you. Accessibility is for the global hotkey and for typing into other apps.
 2. **Dictate.** Hold `fn` and speak. Press `space` while holding to go hands-free, press again to stop. `Esc` cancels.
-3. **Pick a speech engine.** *Settings → Model*: **Local** runs whisper.cpp on your Mac (Base and Small, English-only or multilingual). **Cloud** uses Groq's hosted Whisper, which is faster but sends audio to Groq.
+3. **Pick a speech engine.** *Settings → Model*: **Local** runs whisper.cpp on your Mac (Base and Small, English-only or multilingual). **Cloud** uses Groq's hosted Whisper, which is faster but sends audio to Groq. **AI service** sends the audio to Gemini, OpenAI, Mistral, OpenRouter or your own OpenAI-compatible server and gets back only the words. Claude isn't offered because its API doesn't accept audio.
+
+   To try another model on something you already said, turn on *Settings → Data and Privacy → Save dictation audio* (last 7 days, last 30 days or all; off by default). Then point at a dictation in your history and choose the retry button. *Settings → Storage* shows the space this uses and clears old recordings.
 4. **Connect an AI model (optional).** *Settings → AI*: any OpenAI-compatible server works for meeting notes and Transforms: LM Studio, Ollama, OpenAI, Gemini, Groq, Mistral or OpenRouter.
 5. **Record a meeting.** Open **Meetings** and press **Start meeting** before the call. Rattle writes the notes when you stop.
 
@@ -112,7 +114,7 @@ The server offers these tools:
 
 ## Where your data lives
 
-Everything stays on your Mac in `~/Library/Application Support/Rattle`: history, notes, meetings, recordings, dictionary, snippets, settings and downloaded models. Nothing is uploaded unless you choose Groq for transcription or a hosted AI server for notes and Transforms. **Settings → Data and Privacy** shows whether transcription is local, lets you clear dictation history and opens the data folder. **Settings → Storage** shows what takes up space and lets you delete speech models and meeting recordings.
+Everything stays on your Mac in `~/Library/Application Support/Rattle`: history, notes, meetings, recordings, dictionary, snippets, settings and downloaded models. Nothing is uploaded unless you choose Groq or an AI service for transcription, or a hosted AI server for notes and Transforms. **Settings → Data and Privacy** shows whether transcription is local, lets you clear dictation history and opens the data folder. **Settings → Storage** shows what takes up space and lets you delete speech models and meeting recordings.
 
 ## Build from source
 
@@ -173,7 +175,7 @@ Releases are built, attested and published by GitHub Actions: open **Actions →
 ## How it works
 
 ```
-Hotkey (CGEvent tap)  →  Audio capture  →  Transcriber (whisper.cpp or Groq)
+Hotkey (CGEvent tap)  →  Audio capture  →  Transcriber (whisper.cpp, Groq or an AI service)
                                                    │
                           Dictionary · Snippets · Style · Transforms
                                                    │

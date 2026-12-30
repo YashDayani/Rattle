@@ -7,7 +7,7 @@
   linked-settings streamlining ([[ref-linked-settings-ownership]]), #39 dependency updates.
 
 ## Next
-- Mac 1.5.0 to 1.5.2 (2026-12-30): [[ref-correction-learning]], [[gotcha-whisper-timestamps-drop-dictation]], delete models, Storage tab.
+- Mac 1.5.0 to 1.5.3 (2026-12-31): [[ref-correction-learning]], [[ref-speech-services]] and [[ref-dictation-audio-retry]] (no real key tried yet).
 - Watch the store review of 0.6.2.
 - Untested in the running apps: the "Managed in Rattle for Mac" card, AI email layout with a live model, the
   update handover in a real Chrome update (0.6.1 -> 0.6.2 is the first chance), one prompt per browser call

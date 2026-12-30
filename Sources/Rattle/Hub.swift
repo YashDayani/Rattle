@@ -322,6 +322,7 @@ struct DictationPage: View {
 
 struct HistoryRow: View {
     let item: HistoryItem
+    @ObservedObject private var audio = DictationAudio.shared
     @LocalState private var hover = false
     @LocalState private var copied = false
     var body: some View {
@@ -330,8 +331,10 @@ struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(item.text).font(Theme.sans(15)).lineSpacing(2).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 if let web = item.web { WebSourceChip(source: web) }
+                RetryNote(id: item.id)
             }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
+                if audio.ids.contains(item.id) { RetryButton(item: item) }
                 Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(item.text, forType: .string); copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false } } label: {
                     Icon(copied ? "checkmark" : "doc.on.doc", 16)

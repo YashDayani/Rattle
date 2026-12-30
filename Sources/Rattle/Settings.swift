@@ -120,7 +120,7 @@ struct GeneralTab: View {
         return "Speak in any language. The AI listens to the audio and writes its meaning in another language."
     }
     private var languageNote: String {
-        if store.settings.speechEngine == .cloud { return "Groq will transcribe in this language." }
+        if let cloud = store.settings.cloudSpeech { return "\(cloud.service == .custom ? "Your server" : cloud.service.title) will transcribe in this language." }
         return (WhisperModel.all.first { $0.id == store.settings.model }?.multilingual ?? false) ? "Whisper will transcribe in this language." : "English-only model selected. Pick a multilingual model to change language."
     }
     static let languages = CloudLanguages.dictation
@@ -176,8 +176,13 @@ struct ModelTab: View {
             HStack(spacing: 12) {
                 engineOption(.local, icon: "laptopcomputer", title: "Local", detail: "whisper.cpp on this Mac. Audio never leaves your device.")
                 engineOption(.cloud, icon: "cloud", title: "Cloud", detail: "Groq's hosted Whisper. Faster, but audio is sent to Groq.")
+                engineOption(.api, icon: "sparkle", title: "AI service", detail: "Gemini, OpenAI and more. Audio is sent to the one you pick.")
+            }.fixedSize(horizontal: false, vertical: true)
+            switch store.settings.speechEngine {
+            case .local: localSettings
+            case .cloud: cloudSettings
+            case .api: apiSettings
             }
-            if store.settings.speechEngine == .cloud { cloudSettings } else { localSettings }
         }
         .confirmModelDelete($toDelete)
     }
@@ -194,7 +199,7 @@ struct ModelTab: View {
                 Spacer(minLength: 0)
                 Icon(on ? "checkmark.circle.fill" : "circle", 18).foregroundStyle(on ? Theme.ink : Theme.switchOff)
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.lg).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg).strokeBorder(on ? Theme.ink : Theme.line, lineWidth: on ? 1.5 : 1))
             .contentShape(Rectangle())
@@ -223,6 +228,56 @@ struct ModelTab: View {
                 Text("Add a key to start using cloud transcription. Until then dictation will show an error.").font(Theme.sans(13)).foregroundStyle(Theme.muted)
             }
         }
+    }
+
+    private var apiSettings: some View {
+        let s = store.settings, service = s.speechService, shared = s.sharesAIKey(service)
+        return VStack(alignment: .leading, spacing: 14) {
+            Card {
+                SettingRow(title: "Service", detail: "Gets your audio and sends back the words. No summary, no rewriting.") {
+                    Dropdown(selection: $store.settings.speechService, options: SpeechService.aiServices.map { ($0, $0.title) }, width: 260)
+                }
+                if service == .custom {
+                    SettingRow(title: "Server address", detail: "Any server with an OpenAI-style audio/transcriptions address.") {
+                        TextField("", text: $store.settings.speechURL, prompt: Text(verbatim: "https://example.com/v1")).textFieldStyle(.roundedBorder).frame(width: 260)
+                    }
+                }
+                SettingRow(title: "API key", detail: service == .custom ? "Only if your server needs one. Stored on this Mac."
+                           : shared ? "Uses your \(service.title) key from Settings → AI. Add one here to use a different key."
+                           : "Stored on this Mac. Create one at \(service.keyPage).") {
+                    SecureField(shared ? "Same as Settings → AI" : service == .custom ? "Optional" : "Paste your key", text: entry(\.speechKeys, service)).textFieldStyle(.roundedBorder).frame(width: 260)
+                }
+                SettingRow(title: "Model", detail: modelNote(service), last: true) {
+                    if service.models.isEmpty {
+                        TextField("whisper-1", text: entry(\.speechModels, service)).textFieldStyle(.roundedBorder).frame(width: 260)
+                    } else if service.models.count == 1 {
+                        Text(service.models[0].title).font(Theme.sans(14)).foregroundStyle(Theme.ink)
+                    } else {
+                        Dropdown(selection: Binding(get: { store.settings.speechModel(service) }, set: { store.settings.speechModels[service.rawValue] = $0 }),
+                                 options: service.models.map { ($0.id, $0.title) }, width: 260)
+                    }
+                }
+            }
+            if !s.cloudSpeechReady {
+                Text(service == .custom ? "Add the address and a model to start. Until then dictation will show an error."
+                     : "Add a key to start using \(service.title). Until then dictation will show an error.").font(Theme.sans(13)).foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    private func modelNote(_ s: SpeechService) -> String {
+        switch s {
+        case .gemini: return "Transcribe is made for speech to text. The others are general AI models."
+        case .openrouter: return "One key for speech models from many companies."
+        case .custom: return "The model name your server expects."
+        default: return "Made for speech to text."
+        }
+    }
+
+    /// One service's value in a per-service setting.
+    private func entry(_ path: WritableKeyPath<Settings, [String: String]>, _ s: SpeechService) -> Binding<String> {
+        Binding(get: { store.settings[keyPath: path][s.rawValue] ?? "" },
+                set: { store.settings[keyPath: path][s.rawValue] = $0.isEmpty ? nil : $0 })
     }
 
     private var localSettings: some View {
@@ -285,13 +340,30 @@ struct ModelTab: View {
 
 struct PrivacyTab: View {
     @ObservedObject var store = AppStore.shared
+    @ObservedObject var audio = DictationAudio.shared
     @LocalState private var confirm = false
+    /// A shorter limit the user picked that would delete audio, waiting for their OK.
+    @LocalState private var shorter: AudioKeep?
+    @LocalState private var expired: [URL] = []
+
+    private func keep(_ k: AudioKeep) {
+        // Off keeps nothing. A timed choice drops what is already older.
+        expired = k == .all ? [] : audio.files(olderThan: k.days)
+        if expired.isEmpty { store.settings.dictationAudio = k } else { shorter = k }
+    }
+
     var body: some View {
         Card {
-            if store.settings.speechEngine == .cloud {
-                SettingRow(title: "Cloud transcription", detail: "Audio is sent to Groq to be transcribed. Switch to Local in Settings → Model to keep it on this Mac.") { Icon("cloud", 16).foregroundStyle(Theme.muted) }
+            let meetings = store.settings.meetingSpeech.cloud?.service
+            if let cloud = store.settings.cloudSpeech {
+                SettingRow(title: "Cloud transcription", detail: "Audio is sent to \(cloud.service.name) to be transcribed. Switch to Local in Settings → Model to keep it on this Mac.") { Icon("cloud", 16).foregroundStyle(Theme.muted) }
+            } else if let meetings {
+                SettingRow(title: "Meetings use the cloud", detail: "Dictation runs on this Mac. Meeting audio is sent to \(meetings.name) to be transcribed. Change that in Settings → AI.") { Icon("cloud", 16).foregroundStyle(Theme.muted) }
             } else {
                 SettingRow(title: "Local-only processing", detail: "Transcription runs on-device. No audio or text is sent anywhere.") { Icon("lock.fill", 16).foregroundStyle(Theme.muted) }
+            }
+            SettingRow(title: "Save dictation audio", detail: "Saved on this Mac, so you can transcribe a dictation again with another model.") {
+                Dropdown(selection: Binding(get: { store.settings.dictationAudio }, set: keep), options: AudioKeep.allCases.map { ($0, $0.title) }, width: 160)
             }
             SettingRow(title: "Dictation history", detail: "\(store.history.count) saved on this Mac in Application Support/Rattle.") {
                 PillButton(title: "Clear") { confirm = true }
@@ -303,6 +375,14 @@ struct PrivacyTab: View {
         .alert("Delete all dictation history?", isPresented: $confirm) {
             Button("Delete", role: .destructive) { store.history = [] }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            if !audio.ids.isEmpty { Text("Saved dictation audio is deleted too.") }
+        }
+        .alert("Delete \(expired.count) saved \(expired.count == 1 ? "recording" : "recordings")?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }), presenting: shorter) { k in
+            Button("Delete", role: .destructive) { audio.delete(expired); store.settings.dictationAudio = k }
+            Button("Cancel", role: .cancel) {}
+        } message: { k in
+            Text((k.days.map { "They are older than \($0) days. " } ?? "Rattle will stop saving dictation audio. ") + "The text stays in your history, but you won't be able to transcribe these dictations again.")
         }
     }
 }
@@ -375,7 +455,7 @@ struct AITab: View {
             }
             Text("Meetings").font(Theme.sans(15, .medium)).foregroundStyle(Theme.ink).padding(.top, 6)
             Card {
-                SettingRow(title: "Transcription model", detail: "Speech model that writes meeting transcripts. Cloud models need a Groq key in Settings → Model.") {
+                SettingRow(title: "Transcription model", detail: "Speech model that writes meeting transcripts. Hosted models use the key you added in Settings → Model.") {
                     Dropdown(selection: $store.settings.meetingSpeechModel, options: speechOptions, width: 260)
                 }
                 SettingRow(title: "Summary model", detail: store.settings.summaryModel.isEmpty ? "Uses the model above." : "Writes meeting notes. Transforms keep using the model above.") {
@@ -398,12 +478,16 @@ struct AITab: View {
     }
 
     private var speechOptions: [(value: String, title: String)] {
-        let dictation = store.settings.speechEngine == .cloud
-            ? CloudSpeech.models.first { $0.id == store.settings.groqModel }?.title ?? store.settings.groqModel
-            : WhisperModel.all.first { $0.id == store.settings.model }?.title ?? store.settings.model
+        let s = store.settings
+        let dictation = s.cloudSpeech.map { c in c.service.models.first { $0.id == c.model }?.title ?? c.model }
+            ?? WhisperModel.all.first { $0.id == s.model }?.title ?? s.model
+        // Only the AI services that are set up, plus the one in use even if its key was removed.
+        var api = s.apiSpeechChoices
+        if s.meetingSpeechModel.hasPrefix("api:"), !api.contains(where: { $0.value == s.meetingSpeechModel }), let c = s.meetingSpeech.cloud { api.append((s.meetingSpeechModel, c.title)) }
         return [("", "Same as dictation (\(dictation))")]
             + WhisperModel.all.map { ("local:\($0.id)", "Local · \($0.title)" + ($0.installed ? "" : " (not downloaded)")) }
             + CloudSpeech.models.map { ("cloud:\($0.id)", "Groq · \($0.title)") }
+            + api
     }
 
     private func preset(_ name: String, _ url: String) -> some View {

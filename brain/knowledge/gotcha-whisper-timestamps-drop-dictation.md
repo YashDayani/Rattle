@@ -13,6 +13,8 @@ summary: Whisper timestamps plus the dictionary prompt can turn a 20-30s dictati
   2026-10-13; it also put stray ", " or ". " at the start of good dictations.
 - Fix: `WhisperServer.fields` (Sources/Rattle/Transcriber.swift) sends `no_timestamps=true` up to 30s.
   Synthetic speech with pauses and noise: 5 of 66 collapsed before, 0 of 66 after.
+- Real use, first 16 dictations after the fix: none lost, but one (20.8s) still began ", ui, tat, ...", so the prompt
+  can still leak into the start.
 - Keep timestamps past 30s: they pick where the next window starts. Off, word recall on 39-56s audio fell
   from 97% to 82%.
 - Rewording the prompt ("Glossary: ...", ending in a full stop) did not cure it.

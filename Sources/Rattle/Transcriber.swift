@@ -268,9 +268,16 @@ enum Transcriber {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// The dictionary as Whisper's prompt. It ends like a finished sentence: after a bare list Whisper may carry on
+    /// with the list instead of the speech, which garbles the first words or leaves nothing but "and".
+    static func prompt(_ vocabulary: [String]) -> String {
+        let list = vocabulary.joined(separator: ", ")
+        return list.isEmpty || list.hasSuffix(".") ? list : list + "."
+    }
+
     static func transcribe(samples: [Float], model: WhisperModel, language: String, vocabulary: [String], cloud: CloudSpeech? = nil) async throws -> String {
         if let cloud {
-            return try await cloud.transcribe(wav: AudioRecorder.wav(from: samples), language: language, prompt: vocabulary.joined(separator: ", "))
+            return try await cloud.transcribe(wav: AudioRecorder.wav(from: samples), language: language, prompt: prompt(vocabulary))
         }
         guard model.installed else { throw Failure.noModel(model.title) }
         if let v = model.parakeet {
@@ -280,7 +287,7 @@ enum Transcriber {
         let lang = model.multilingual ? language : "en"
         if WhisperServer.shared.serverPath != nil {
             WhisperServer.shared.ensure(model: model)
-            if let text = try? await WhisperServer.shared.transcribe(samples: samples, language: lang, prompt: vocabulary.joined(separator: ", ")) {
+            if let text = try? await WhisperServer.shared.transcribe(samples: samples, language: lang, prompt: prompt(vocabulary)) {
                 return text
             }
         }
@@ -291,7 +298,7 @@ enum Transcriber {
 
         var args = ["-m", model.localURL.path, "-f", wav.path, "-nt", "-np", "-t", "6"]
         args += ["-l", lang]
-        if !vocabulary.isEmpty { args += ["--prompt", vocabulary.joined(separator: ", ")] }
+        if !vocabulary.isEmpty { args += ["--prompt", prompt(vocabulary)] }
 
         return try await Task.detached(priority: .userInitiated) {
             let p = Process()

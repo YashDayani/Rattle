@@ -155,6 +155,9 @@ struct SystemTab: View {
                     Toggle("", isOn: $store.settings.flowBarAlwaysShow).toggleStyle(ThemeSwitchStyle()).labelsHidden()
                 }
             }
+            SettingRow(title: "Learn from my corrections", detail: "When you fix a word Rattle typed, it is added to your dictionary. Nothing leaves this Mac.") {
+                Toggle("", isOn: $store.settings.learnFromFixes).toggleStyle(ThemeSwitchStyle()).labelsHidden()
+            }
             SettingRow(title: "Dictation sounds", detail: "Play a soft cue when dictation starts and stops.", last: true) {
                 Toggle("", isOn: $store.settings.soundsEnabled).toggleStyle(ThemeSwitchStyle()).labelsHidden()
             }

@@ -7,6 +7,7 @@
   linked-settings streamlining ([[ref-linked-settings-ownership]]), #39 dependency updates.
 
 ## Next
+- Not released, untried by voice: [[ref-correction-learning]], [[gotcha-whisper-timestamps-drop-dictation]].
 - Watch the store review of 0.6.2.
 - Untested in the running apps: the "Managed in Rattle for Mac" card, AI email layout with a live model, the
   update handover in a real Chrome update (0.6.1 -> 0.6.2 is the first chance), one prompt per browser call
@@ -27,4 +28,3 @@
   need a newer Node; a named update does not move direct dependencies. What worked: update with
   `--config.engine-strict=false`, hold back what needs newer Node, then prove it with a strict frozen install.
 - `pnpm update-version` rewrote any line holding the old version (fixed in #39); still check its diff.
-- The store accepted a new upload while the previous version was still in review.

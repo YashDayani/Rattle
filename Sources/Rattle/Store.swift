@@ -52,6 +52,8 @@ struct DictionaryEntry: Codable, Identifiable, Equatable {
     var id = UUID()
     var word: String
     var replacement: String?
+    /// Added by Rattle from a correction the user made, not typed in by hand.
+    var learned: Bool? = nil
 }
 
 struct Note: Codable, Identifiable, Equatable {
@@ -349,6 +351,8 @@ struct Settings: Codable, Equatable {
     var commandModeEnabled: Bool = true
     /// With an AI model set up, shape each dictation to its Style (emails laid out as emails, chat kept short).
     var styleWithAI: Bool = true
+    /// Watch the field after a dictation and add the words the user corrects to the dictionary.
+    var learnFromFixes: Bool = true
     // Notetaker
     var notetakerSummaries: Bool = true
     var notetakerCaptureSystemAudio: Bool = true
@@ -406,6 +410,7 @@ struct Settings: Codable, Equatable {
         autoTransformID = try c.decodeIfPresent(String.self, forKey: .autoTransformID)
         commandModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .commandModeEnabled) ?? d.commandModeEnabled
         styleWithAI = try c.decodeIfPresent(Bool.self, forKey: .styleWithAI) ?? d.styleWithAI
+        learnFromFixes = try c.decodeIfPresent(Bool.self, forKey: .learnFromFixes) ?? d.learnFromFixes
         notetakerSummaries = try c.decodeIfPresent(Bool.self, forKey: .notetakerSummaries) ?? d.notetakerSummaries
         notetakerCaptureSystemAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerCaptureSystemAudio) ?? d.notetakerCaptureSystemAudio
         notetakerSaveAudio = try c.decodeIfPresent(Bool.self, forKey: .notetakerSaveAudio) ?? d.notetakerSaveAudio
@@ -425,7 +430,7 @@ struct Settings: Codable, Equatable {
         case speechEngine, groqKey, groqModel, meetingSpeechModel, summaryModel, summaryFromAudio
         case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, styleWithAI, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio, notetakerOfferWhenMicInUse
         case mcpEnabled, mcpNotes, mcpMeetings, mcpDictations, mcpSnippets, mcpAllowEdits, onboardingDone
-        case flowBarEdge, flowBarAlwaysShow
+        case flowBarEdge, flowBarAlwaysShow, learnFromFixes
     }
 }
 
@@ -437,6 +442,8 @@ final class AppStore: ObservableObject {
     /// Records deleted from history, so a sync with the extension never brings them back.
     @Published private(set) var historyTombstones: [HistoryTombstone] = [] { didSet { save(historyTombstones, "history-deleted") } }
     @Published var dictionary: [DictionaryEntry] = [] { didSet { persist(dictionary, "dictionary") { [unowned self] in self.dictionary = $0 } } }
+    /// Corrections seen so far and how often (see CorrectionLearner.swift).
+    @Published var seenFixes: [SeenFix] = [] { didSet { save(seenFixes, "learned-fixes") } }
     @Published var snippets: [Snippet] = [] { didSet { persist(snippets, "snippets") { [unowned self] in self.snippets = $0 } } }
     @Published var settings = Settings() { didSet { save(settings, "settings") } }
     @Published var customTransforms: [Transform] = [] { didSet { persist(customTransforms, "transforms") } }
@@ -475,6 +482,7 @@ final class AppStore: ObservableObject {
         lastRev = HistorySync.maxRev(history, historyTombstones)
         dictionary = loadRecords("dictionary") ?? []
         snippets = loadRecords("snippets") ?? []
+        seenFixes = load("learned-fixes") ?? []
         if let saved: Settings = load("settings") { settings = saved }
         else if FileManager.default.fileExists(atPath: url("settings.json").path) {
             // The settings file exists but can't be read: keep a copy, then carry on with defaults.

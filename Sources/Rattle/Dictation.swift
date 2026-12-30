@@ -50,6 +50,7 @@ final class DictationController: ObservableObject {
                 self.levels.removeFirst(); self.levels.append(min(1, rms * 9))
             }
         }
+        FixWatcher.shared.onLearned = { [weak self] words in self?.note("Learned " + words.joined(separator: ", ")) }
         hotkey.start()
         applyShortcut()
     }
@@ -160,6 +161,8 @@ final class DictationController: ObservableObject {
             flash("Allow microphone access in Settings")
             return
         }
+        // Whatever the user corrected after the last dictation is learned before the next one is transcribed.
+        FixWatcher.shared.finish()
         frontApp = NSWorkspace.shared.frontmostApplication
         practiceRun = Self.isPractice(practiceMode: practiceMode, frontPID: frontApp?.processIdentifier, ownPID: getpid())
         do {
@@ -239,6 +242,8 @@ final class DictationController: ObservableObject {
                 frontApp?.activate()
                 try? await Task.sleep(nanoseconds: 80_000_000)
                 TextInserter.insert(text)
+                // Translations and Command Mode results are the AI's words, not what was heard.
+                if settings.learnFromFixes, mode == .dictate, !settings.translateEnabled, !practiceRun { FixWatcher.shared.watch(inserted: text) }
                 let usedPage = contextNote != nil && (settings.autoTransformID != nil || mode == .command)
                 let web = browser.map { WebSource(url: $0.url, title: $0.title, site: $0.site, field: $0.field?.label, style: category.rawValue, usedContext: usedPage) }
                 if let browser, !practiceRun {
@@ -255,6 +260,15 @@ final class DictationController: ObservableObject {
             } catch {
                 flash(error.localizedDescription)
             }
+        }
+    }
+
+    /// A short notice in the Flow Bar that isn't an error. Skipped while dictating.
+    private func note(_ msg: String) {
+        guard phase == .idle else { return }
+        phase = .message(msg)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
+            if self?.phase == .message(msg) { self?.phase = .idle }
         }
     }
 

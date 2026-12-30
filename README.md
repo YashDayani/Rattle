@@ -112,7 +112,7 @@ The server offers these tools:
 
 ## Where your data lives
 
-Everything stays on your Mac in `~/Library/Application Support/Rattle`: history, notes, meetings, recordings, dictionary, snippets, settings and downloaded models. Nothing is uploaded unless you choose Groq for transcription or a hosted AI server for notes and Transforms. **Settings → Data and Privacy** shows whether transcription is local, lets you clear dictation history and opens the data folder.
+Everything stays on your Mac in `~/Library/Application Support/Rattle`: history, notes, meetings, recordings, dictionary, snippets, settings and downloaded models. Nothing is uploaded unless you choose Groq for transcription or a hosted AI server for notes and Transforms. **Settings → Data and Privacy** shows whether transcription is local, lets you clear dictation history and opens the data folder. **Settings → Storage** shows what takes up space and lets you delete speech models and meeting recordings.
 
 ## Build from source
 

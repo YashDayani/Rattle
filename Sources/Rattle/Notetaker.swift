@@ -443,6 +443,23 @@ final class NotetakerController: ObservableObject {
         if selectedID == id { selectedID = nil }
     }
 
+    /// Saved audio that nothing is writing or reading right now.
+    func deletableRecordings() -> [URL] {
+        var busy = Set<UUID>()
+        if state != .idle { busy.insert(meetingID) }
+        if let s = summarizingID { busy.insert(s) }
+        return Storage.recordings(keeping: busy)
+    }
+
+    /// Deletes meeting audio and keeps the transcripts. Returns what went wrong, if anything did.
+    func deleteRecordings() -> String? {
+        MeetingPlayer.shared.stop()
+        var failed = 0
+        for url in deletableRecordings() { do { try FileManager.default.removeItem(at: url) } catch { failed += 1 } }
+        objectWillChange.send()
+        return failed == 0 ? nil : "Couldn't delete \(failed) of the recordings."
+    }
+
     /// Copies the meeting's recording into ~/Downloads, named after the meeting. Returns the new file.
     @discardableResult
     func downloadAudio(_ m: Meeting) -> URL? {

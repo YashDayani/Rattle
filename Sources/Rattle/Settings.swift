@@ -2,7 +2,7 @@ import SwiftUI
 import ServiceManagement
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general = "General", shortcuts = "Shortcuts", system = "System", notetaker = "Meetings", ai = "AI", chrome = "Chrome", mcp = "MCP", migration = "Migration", model = "Model", privacy = "Data and Privacy"
+    case general = "General", shortcuts = "Shortcuts", system = "System", notetaker = "Meetings", ai = "AI", chrome = "Chrome", mcp = "MCP", migration = "Migration", model = "Model", storage = "Storage", privacy = "Data and Privacy"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -15,6 +15,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .mcp: return "powerplug"
         case .migration: return "square.and.arrow.down"
         case .model: return "cpu"
+        case .storage: return "internaldrive"
         case .privacy: return "shield"
         }
     }
@@ -62,6 +63,7 @@ struct SettingsModal: View {
                     case .mcp: MCPTab()
                     case .migration: MigrationTab()
                     case .model: ModelTab()
+                    case .storage: StorageTab()
                     case .privacy: PrivacyTab()
                     }
                 }.padding(.horizontal, 44).padding(.vertical, 40)
@@ -177,12 +179,7 @@ struct ModelTab: View {
             }
             if store.settings.speechEngine == .cloud { cloudSettings } else { localSettings }
         }
-        .alert("Delete \(toDelete?.title ?? "model")?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), presenting: toDelete) { m in
-            Button("Delete", role: .destructive) { dl.delete(m) }
-            Button("Cancel", role: .cancel) {}
-        } message: { m in
-            Text("This frees \(ByteCountFormatter.string(fromByteCount: ModelStore.size(of: m.storedAt), countStyle: .file)) on this Mac. To use this model again you'll need to download it again.")
-        }
+        .confirmModelDelete($toDelete)
     }
 
     private func engineOption(_ engine: SpeechEngine, icon: String, title: String, detail: String) -> some View {

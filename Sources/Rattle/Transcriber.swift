@@ -86,10 +86,11 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     /// Deletes a downloaded model, unless dictation or meetings still use it.
-    func delete(_ m: WhisperModel) {
-        guard progress[m.id] == nil, m.installed, !AppStore.shared.settings.localModelsInUse.contains(m.id) else { return }
+    @discardableResult
+    func delete(_ m: WhisperModel) -> Task<Void, Never>? {
+        guard progress[m.id] == nil, m.installed, !AppStore.shared.settings.localModelsInUse.contains(m.id) else { return nil }
         error = nil
-        Task {
+        return Task {
             if let v = m.parakeet { await ParakeetEngine.shared.unload(v) }
             do { try ModelStore.delete(at: m.storedAt) } catch { self.error = "Couldn't delete \(m.title): \(error.localizedDescription)" }
             objectWillChange.send()

@@ -200,7 +200,7 @@ Hotkey (CGEvent tap)  →  Audio capture  →  Transcriber (whisper.cpp or Groq)
 
 ## Credits
 
-- Icons: [Lucide](https://lucide.dev) (ISC) and the MCP icon from [Hugeicons](https://hugeicons.com) (MIT)
+- Icons: [Lucide](https://lucide.dev) (ISC)
 - Illustrations: [Open Doodles](https://www.opendoodles.com) by Pablo Stanley (CC0)
 - Fonts: Figtree and EB Garamond (SIL Open Font License)
 - Local transcription: [whisper.cpp](https://github.com/ggml-org/whisper.cpp)

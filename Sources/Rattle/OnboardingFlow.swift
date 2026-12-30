@@ -14,6 +14,8 @@ struct OnboardingChecks {
     var localModelInstalled: Bool
     var whisperInstalled: Bool
     var groqKey: String
+    /// The AI service picked in Settings → Model has what it needs.
+    var apiReady = false
 }
 
 /// Step order and the rules for Continue and Skip. No UI here, so it can be tested.
@@ -29,6 +31,7 @@ enum OnboardingFlow {
             switch c.engine {
             case .local: return c.localModelInstalled && c.whisperInstalled
             case .cloud: return !c.groqKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .api: return c.apiReady
             }
         case .look, .key, .done: return true
         }

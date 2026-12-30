@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         MeetingDetector.shared.start()
         if !store.unreadableFiles.isEmpty { reportUnreadableFiles(store.unreadableFiles) }
         DictationController.shared.boot()
+        DictationAudio.shared.start()
         if store.settings.speechEngine == .local, let m = WhisperModel.all.first(where: { $0.id == store.settings.model }) { WhisperServer.shared.ensure(model: m) }
         if store.settings.onboardingDone {
             showHub()

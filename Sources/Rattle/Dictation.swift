@@ -223,20 +223,8 @@ final class DictationController: ObservableObject {
                     guard !instruction.isEmpty else { phase = .idle; return }
                     text = try await Transforms.command(instruction: instruction, selection: selection, settings: settings, context: contextNote)
                 } else {
-                    let r = TextProcessor.processDetailed(raw: raw, settings: settings, dictionary: dict, snippets: snips, category: category)
+                    let r = await DictationText.finish(raw: raw, settings: settings, dictionary: dict, snippets: snips, category: category, context: contextNote)
                     text = r.text; corrected = r.corrected; dictFixes = r.dictFixes
-                    guard !text.isEmpty else { phase = .idle; return }
-                    // The Style's guide joins the page context, so one AI call both transforms and shapes the text.
-                    let guide = r.snippet || !settings.styleWithAI ? nil : category.aiGuide
-                    let aiContext = [contextNote, guide].compactMap { $0 }.joined(separator: "\n\n")
-                    if let t = store.transform(id: settings.autoTransformID) {
-                        // Never lose a dictation because the AI server is slow or offline.
-                        if let out = try? await Transforms.run(t, on: text, settings: settings, context: aiContext.isEmpty ? nil : aiContext, timeout: 12), !out.isEmpty { text = out }
-                    } else if let guide, settings.aiConfigured {
-                        if let out = try? await Transforms.style(text, guide: guide, settings: settings, context: contextNote, timeout: 10), !out.isEmpty { text = out }
-                    }
-                    // The AI writes in sentence case; put the Style's capitals and punctuation back on top.
-                    if guide != nil { text = TextProcessor.applyTone(text, settings.tones[category.rawValue] ?? .formal) }
                 }
                 guard !text.isEmpty else { phase = .idle; return }
                 frontApp?.activate()
@@ -254,12 +242,28 @@ final class DictationController: ObservableObject {
                     BridgeActivity.shared.log(.dictation, mode == .command ? "Command Mode on \(browser.site)" : "Dictated into \(browser.site)", detail: bits.joined(separator: " · "), site: browser.site)
                 }
                 if practiceRun { lastPracticeText = text }
-                else { store.history.insert(HistoryItem(date: Date(), raw: raw, text: text, duration: duration, appName: appName, bundleID: bundleID, corrected: corrected, dictFixes: dictFixes, web: web), at: 0) }
+                else {
+                    let translated = settings.translateEnabled && mode == .dictate
+                    let item = HistoryItem(date: Date(), raw: raw, text: text, duration: duration, appName: appName, bundleID: bundleID, corrected: corrected, dictFixes: dictFixes, web: web,
+                                           speech: translated ? nil : settings.speechChoice)
+                    store.history.insert(item, at: 0)
+                    // Command Mode audio is an instruction for a selection that is gone, so there is nothing to transcribe again.
+                    if mode == .dictate, settings.dictationAudio != .off { saveAudio(samples, for: item.id) }
+                }
                 if settings.soundsEnabled { Sounds.shared.play("done") }
                 phase = .idle
             } catch {
                 flash(error.localizedDescription)
             }
+        }
+    }
+
+    private func saveAudio(_ samples: [Float], for id: UUID) {
+        Task {
+            guard await DictationAudio.shared.save(samples, for: id) else { return }
+            // The dictation may have been deleted while its audio was being written.
+            if !store.history.contains(where: { $0.id == id }) { DictationAudio.shared.forget([id]) }
+            DictationAudio.shared.prune(store.settings.dictationAudio)
         }
     }
 

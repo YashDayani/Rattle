@@ -24,7 +24,7 @@ struct OnboardingView: View {
         _ = tick
         return OnboardingChecks(name: settings.userName, micGranted: Permissions.micGranted, axGranted: Permissions.accessibilityGranted,
                                 engine: settings.speechEngine, localModelInstalled: model.installed,
-                                whisperInstalled: Transcriber.enginePath != nil || model.parakeet != nil, groqKey: settings.groqKey)
+                                whisperInstalled: Transcriber.enginePath != nil || model.parakeet != nil, groqKey: settings.groqKey, apiReady: settings.cloudSpeechReady)
     }
 
     var body: some View {
@@ -217,7 +217,9 @@ struct OnboardingView: View {
                 engineCard(.local, "On this Mac", "Private and works offline. \(model.size) download.")
                 engineCard(.cloud, "Groq cloud", "Fastest. Needs a free API key from console.groq.com.")
             }
-            if settings.speechEngine == .local { localStatus } else {
+            if settings.speechEngine == .local { localStatus } else if settings.speechEngine == .api {
+                Text("You're using \(settings.speechService.name), set in Settings → Model. Pick one above to change it.").font(Theme.sans(13)).foregroundStyle(Theme.muted)
+            } else {
                 SecureField("Groq API key (gsk_…)", text: $store.settings.groqKey)
                     .textFieldStyle(.plain).font(Theme.sans(14))
                     .padding(.horizontal, 12).frame(height: 38)

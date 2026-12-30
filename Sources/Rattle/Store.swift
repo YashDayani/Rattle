@@ -27,6 +27,8 @@ struct HistoryItem: Codable, Identifiable, Equatable {
     /// The extension's speech model and detected language, kept so they round-trip.
     var model: String? = nil
     var language: String? = nil
+    /// The speech model that wrote this text, as `Settings.speech(for:)` reads it. Stays on this Mac.
+    var speech: String? = nil
     var words: Int { text.split { $0.isWhitespace }.count }
     /// The id both sides agree on: the extension's id for Chrome dictation, else this record's UUID.
     var syncKey: String { syncID ?? id.uuidString }
@@ -277,9 +279,9 @@ enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Where speech is turned into text: whisper.cpp on this Mac, or Groq's hosted Whisper.
+/// Where speech is turned into text: a model on this Mac, Groq's hosted Whisper, or an AI service such as Gemini.
 enum SpeechEngine: String, Codable, CaseIterable, Identifiable {
-    case local, cloud
+    case local, cloud, api
     var id: String { rawValue }
 }
 
@@ -304,17 +306,36 @@ struct Settings: Codable, Equatable {
     var speechEngine: SpeechEngine = .local
     var groqKey: String = ""
     var groqModel: String = "whisper-large-v3-turbo"
-    /// Cloud credentials for the transcriber, or nil when transcribing locally.
-    var cloudSpeech: CloudSpeech? { speechEngine == .cloud ? CloudSpeech(key: groqKey, model: groqModel) : nil }
-    var cloudSpeechReady: Bool { speechEngine == .cloud && !groqKey.isEmpty }
-    /// Speech model for meeting transcripts: "" follows dictation, otherwise "local:<whisper id>" or "cloud:<groq model>".
+    /// The AI service used when `speechEngine` is `.api`. Each service keeps its own key and model, by `SpeechService.rawValue`.
+    var speechService: SpeechService = .gemini
+    var speechKeys: [String: String] = [:]
+    var speechModels: [String: String] = [:]
+    /// Address of the user's own OpenAI-compatible server, for `SpeechService.custom`.
+    var speechURL: String = ""
+    /// The hosted transcriber dictation uses, or nil when transcribing locally.
+    var cloudSpeech: CloudSpeech? {
+        switch speechEngine {
+        case .local: return nil
+        case .cloud: return speech(.groq)
+        case .api: return speech(speechService)
+        }
+    }
+    var cloudSpeechReady: Bool { cloudSpeech?.ready ?? false }
+    /// Speech model for meeting transcripts: "" follows dictation, otherwise "local:<whisper id>", "cloud:<groq model>" or "api:<service>/<model>".
     var meetingSpeechModel: String = ""
     /// The speech model and cloud credentials meeting transcription uses.
-    var meetingSpeech: (model: WhisperModel, cloud: CloudSpeech?) {
+    var meetingSpeech: (model: WhisperModel, cloud: CloudSpeech?) { speech(for: meetingSpeechModel) }
+    /// The model and cloud credentials for a written choice; "" or anything unknown means what dictation uses.
+    func speech(for choice: String) -> (model: WhisperModel, cloud: CloudSpeech?) {
         let dictation = WhisperModel.all.first { $0.id == model } ?? WhisperModel.all[0]
-        let parts = meetingSpeechModel.split(separator: ":", maxSplits: 1).map(String.init)
+        let parts = choice.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return (dictation, cloudSpeech) }
-        if parts[0] == "cloud" { return (dictation, CloudSpeech(key: groqKey, model: parts[1])) }
+        if parts[0] == "cloud" { return (dictation, speech(.groq, model: parts[1])) }
+        if parts[0] == "api" {
+            let api = parts[1].split(separator: "/", maxSplits: 1).map(String.init)
+            guard api.count == 2, let service = SpeechService(rawValue: api[0]) else { return (dictation, cloudSpeech) }
+            return (dictation, speech(service, model: api[1]))
+        }
         return (WhisperModel.all.first { $0.id == parts[1] } ?? dictation, nil)
     }
     /// Models on this Mac that dictation or meetings need, so they can't be deleted.
@@ -324,6 +345,8 @@ struct Settings: Codable, Equatable {
         if meetings.cloud == nil { ids.insert(meetings.model.id) }
         return ids
     }
+    /// How long dictation audio is kept, so a dictation can be transcribed again.
+    var dictationAudio: AudioKeep = .off
     var soundsEnabled: Bool = true
     var cleanup: CleanupLevel = .light
     var tones: [String: Tone] = [
@@ -397,6 +420,12 @@ struct Settings: Codable, Equatable {
         speechEngine = try c.decodeIfPresent(SpeechEngine.self, forKey: .speechEngine) ?? d.speechEngine
         groqKey = try c.decodeIfPresent(String.self, forKey: .groqKey) ?? d.groqKey
         groqModel = try c.decodeIfPresent(String.self, forKey: .groqModel) ?? d.groqModel
+        // A service this version doesn't know must not cost the user the rest of their settings.
+        speechService = (try? c.decodeIfPresent(SpeechService.self, forKey: .speechService)) ?? d.speechService
+        speechKeys = try c.decodeIfPresent([String: String].self, forKey: .speechKeys) ?? d.speechKeys
+        speechModels = try c.decodeIfPresent([String: String].self, forKey: .speechModels) ?? d.speechModels
+        speechURL = try c.decodeIfPresent(String.self, forKey: .speechURL) ?? d.speechURL
+        dictationAudio = (try? c.decodeIfPresent(AudioKeep.self, forKey: .dictationAudio)) ?? d.dictationAudio
         soundsEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundsEnabled) ?? d.soundsEnabled
         cleanup = try c.decodeIfPresent(CleanupLevel.self, forKey: .cleanup) ?? d.cleanup
         tones = try c.decodeIfPresent([String: Tone].self, forKey: .tones) ?? d.tones
@@ -434,10 +463,10 @@ struct Settings: Codable, Equatable {
 
     enum Keys: String, CodingKey {
         case translateEnabled, translateTo, bindings, shortcut, commandShortcut, micUID, language, model, soundsEnabled, cleanup, tones, appearance, showInDock, showFlowBar, launchAtLogin, autoCheckUpdates, userName
-        case speechEngine, groqKey, groqModel, meetingSpeechModel, summaryModel, summaryFromAudio
+        case speechEngine, speechService, speechKeys, speechModels, speechURL, groqKey, groqModel, meetingSpeechModel, summaryModel, summaryFromAudio
         case llmBaseURL, llmModel, llmKey, autoTransformID, commandModeEnabled, styleWithAI, notetakerSummaries, notetakerCaptureSystemAudio, notetakerSaveAudio, notetakerOfferWhenMicInUse
         case mcpEnabled, mcpNotes, mcpMeetings, mcpDictations, mcpSnippets, mcpAllowEdits, onboardingDone
-        case flowBarEdge, flowBarAlwaysShow, learnFromFixes
+        case flowBarEdge, flowBarAlwaysShow, learnFromFixes, dictationAudio
     }
 }
 
@@ -617,6 +646,7 @@ final class AppStore: ObservableObject {
         for i in stamped.indices where before[stamped[i].id] != stamped[i] {
             stamped[i].rev = nextRev(); touched = true
         }
+        DictationAudio.shared.forget(Set(before.keys).subtracting(stamped.map(\.id)))
         let keep = Set(stamped.map(\.syncKey))
         let gone = old.map(\.syncKey).filter { !keep.contains($0) }
         if !gone.isEmpty { addTombstones(gone.map { ($0, Int64((Date().timeIntervalSince1970 * 1000).rounded())) }) }

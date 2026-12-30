@@ -349,7 +349,7 @@ final class NotetakerController: ObservableObject {
             let settings = store.settings
             let speech = settings.meetingSpeech
             guard let raw = try? await Transcriber.transcribe(samples: samples, model: speech.model, language: settings.language, vocabulary: store.dictionary.map { $0.replacement ?? $0.word }, cloud: speech.cloud) else {
-                warning = speech.cloud != nil ? "Transcription failed. Check your Groq key and connection in Settings → Model." : "Transcription failed. Check the meeting transcription model in Settings → AI."
+                warning = speech.cloud.map { "Transcription failed. Check your \($0.service == .custom ? "server" : $0.service.title + " key") and connection in Settings → Model." } ?? "Transcription failed. Check the meeting transcription model in Settings → AI."
                 continue
             }
             let text = Self.clean(raw)

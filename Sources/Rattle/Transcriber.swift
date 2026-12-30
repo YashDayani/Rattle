@@ -140,7 +140,21 @@ final class WhisperServer {
         process = nil; modelPath = nil
     }
 
-    func transcribe(wav: Data, language: String, prompt: String) async throws -> String {
+    /// Whisper hears audio in 30-second windows (16 kHz samples).
+    private static let windowSamples = 30 * 16_000
+
+    /// With timestamps on, Whisper sometimes just continues the dictionary prompt ("," or ".com,"), stamps the end
+    /// time, and whisper.cpp then skips the whole window, losing the dictation. Audio that fits one window doesn't
+    /// need timestamps. Longer audio does: they decide where the next window starts.
+    static func fields(sampleCount: Int, language: String, prompt: String) -> [(String, String)] {
+        var out = [("response_format", "json"), ("temperature", "0.0"), ("language", language)]
+        if sampleCount <= windowSamples { out.append(("no_timestamps", "true")) }
+        if !prompt.isEmpty { out.append(("prompt", prompt)) }
+        return out
+    }
+
+    func transcribe(samples: [Float], language: String, prompt: String) async throws -> String {
+        let wav = AudioRecorder.wav(from: samples)
         let boundary = "rattle-\(UUID().uuidString)"
         var body = Data()
         func field(_ name: String, _ value: String) {
@@ -148,8 +162,7 @@ final class WhisperServer {
         }
         body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".data(using: .utf8)!)
         body.append(wav); body.append("\r\n".data(using: .utf8)!)
-        field("response_format", "json"); field("temperature", "0.0"); field("language", language)
-        if !prompt.isEmpty { field("prompt", prompt) }
+        for (name, value) in Self.fields(sampleCount: samples.count, language: language, prompt: prompt) { field(name, value) }
         body.append("--\(boundary)--\r\n".data(using: .utf8)!)
 
         var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!)
@@ -267,7 +280,7 @@ enum Transcriber {
         let lang = model.multilingual ? language : "en"
         if WhisperServer.shared.serverPath != nil {
             WhisperServer.shared.ensure(model: model)
-            if let text = try? await WhisperServer.shared.transcribe(wav: AudioRecorder.wav(from: samples), language: lang, prompt: vocabulary.joined(separator: ", ")) {
+            if let text = try? await WhisperServer.shared.transcribe(samples: samples, language: lang, prompt: vocabulary.joined(separator: ", ")) {
                 return text
             }
         }

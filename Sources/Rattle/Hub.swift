@@ -376,6 +376,12 @@ struct DictionaryPage: View {
                             HStack {
                                 Text(e.word).font(Theme.sans(14, .medium))
                                 if let r = e.replacement, !r.isEmpty { Icon("arrow.right", 14).foregroundStyle(Theme.muted); Text(r).font(Theme.sans(14)) }
+                                if e.learned == true {
+                                    Text("Learned").font(Theme.sans(11, .medium)).foregroundStyle(Theme.muted)
+                                        .padding(.horizontal, 8).padding(.vertical, 3)
+                                        .background(Capsule().stroke(Theme.line))
+                                        .help("Rattle added this from a correction you made.")
+                                }
                                 Spacer()
                                 Button { store.dictionary.removeAll { $0.id == e.id } } label: { Icon("trash", 16) }.buttonStyle(.press).pointer().foregroundStyle(Theme.muted)
                             }.padding(.horizontal, 22).padding(.vertical, 17).overlay(alignment: .bottom) { Divider().overlay(Theme.line) }

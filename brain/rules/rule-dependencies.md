@@ -11,7 +11,8 @@ Dependabot was removed (2026-12-10): its weekly PRs each ran CI and cost Actions
 locally, only when it matters.
 
 When: before any version bump (extension/package.json or VERSION in scripts/build.sh), and when the owner asks
-to update dependencies. Not on every build or commit. The Mac app has no Swift package dependencies.
+to update dependencies. Not on every build or commit. The Mac app has
+one Swift package, FluidAudio, pinned to an exact version in Package.swift.
 
 1. Security (blocking), from `extension/`: `pnpm audit --prod`. High or critical -> fix before releasing
    (update the package, or a `pnpm.overrides` pin if the fix is only in a sub-dependency). Low or moderate:

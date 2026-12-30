@@ -12,6 +12,7 @@ Branch of [[home]]. One line per note; follow the wikilink.
 - [[ref-architecture-monorepo]] - Repo layout: Swift Mac app at the root, pnpm/turbo MV3 Chrome extension in extension/, docs and CI shared.
 - [[ref-bridge-native-messaging]] - Chrome native messaging host + Unix socket relay between the extension and the running app; ids, limits, checks.
 - [[ref-call-detection]] - Mac offers to record a call when another app holds the mic for 5s; Core Audio process list, no permission needed.
+- [[ref-correction-learning]] - Mac learns dictionary entries from words the user corrects after a dictation; reads the field via Accessibility.
 - [[ref-cross-promo]] - Cross-promotion banners: app promotes the extension, extension promotes the app; hidden for good once linked or closed.
 - [[ref-history-sync]] - Two-way dictation history sync app <-> extension: pending queue, rev cursor, id match, tombstones, LWW.
 - [[ref-linked-settings-ownership]] - When the extension is linked, the Mac app owns text settings and browser call prompts; styles shape text with AI.
